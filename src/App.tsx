@@ -47,6 +47,7 @@ import {
   loadRssCache,
   loadSecurityLogs,
   loadSketches,
+  CHAT_ROOMS,
   loadSocialChannels,
   safeSessionGet,
   safeSessionSet,
@@ -61,6 +62,17 @@ import { buildDmRoomId } from './lib/personnel';
 import { applyThemeToDocument, getThemeDef } from './lib/themes';
 import { sanitizeHttpUrl, sanitizePlainText } from './lib/sanitize';
 import { toLocalDateString } from './lib/format';
+import {
+  isRoomVisibleToUser,
+  loadChatLastReadMap,
+  loadChatSoundMuted,
+  mergeAndSortDmRooms,
+  parseDmRoomId,
+  playSoftMessageBeep,
+  saveChatLastReadMap,
+  saveChatSoundMuted,
+  showBrowserMessageNotification,
+} from './lib/chatNotify';
 import {
   deleteNewsFromSupabase,
   fetchAllPersonnel,
@@ -145,6 +157,8 @@ export default function App() {
   const [privacyBlur, setPrivacyBlur] = useState(false);
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [chatDraft, setChatDraft] = useState('');
+  const [chatLastReadMap, setChatLastReadMap] = useState<Record<string, string>>({});
+  const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(() => loadChatSoundMuted());
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
@@ -152,10 +166,104 @@ export default function App() {
   const lastActivityRef = useRef<number>(Date.now());
   const quickInputRef = useRef<HTMLInputElement | null>(null);
   const hydratedUserIdRef = useRef<string | null>(null);
+  const activeTabRef = useRef<NavTab>('beranda');
+  const activeChatRoomIdRef = useRef<string>(CHAT_ROOMS[0].id);
+  const sessionRef = useRef<SessionUser | null>(null);
+  const personnelRef = useRef<PersonnelRecord[]>([]);
+  const chatSoundMutedRef = useRef<boolean>(chatSoundMuted);
+  const seenMessageIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const next = new Set<string>();
+    for (const m of messages) next.add(m.id);
+    seenMessageIdsRef.current = next;
+  }, [messages]);
 
   useEffect(() => {
     newsReadIdsRef.current = newsReadIds;
   }, [newsReadIds]);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  useEffect(() => {
+    personnelRef.current = personnel;
+  }, [personnel]);
+
+  useEffect(() => {
+    chatSoundMutedRef.current = chatSoundMuted;
+  }, [chatSoundMuted]);
+
+  // Load per-NRP unread timestamps when user logs in
+  useEffect(() => {
+    if (session?.nrp) {
+      setChatLastReadMap(loadChatLastReadMap(session.nrp));
+    } else {
+      setChatLastReadMap({});
+    }
+  }, [session?.nrp]);
+
+  // Auto-discover & sort DM contacts whenever messages, personnel, or active user updates
+  useEffect(() => {
+    if (!session?.nrp) return;
+    setDmRooms((prev) => {
+      const merged = mergeAndSortDmRooms(prev, messages, personnel, session.nrp);
+      const changed =
+        merged.length !== prev.length ||
+        merged.some(
+          (r, idx) =>
+            r.id !== prev[idx]?.id ||
+            r.name !== prev[idx]?.name ||
+            r.dmTargetName !== prev[idx]?.dmTargetName
+        );
+      if (!changed) return prev;
+      safeStorageSet(STORAGE_KEYS.DM_ROOMS, merged);
+      return merged;
+    });
+  }, [messages, personnel, session?.nrp]);
+
+  const markRoomAsRead = useCallback((roomId: string, latestTs?: string) => {
+    const nrp = sessionRef.current?.nrp;
+    if (!nrp || !roomId) return;
+    const nowIso = new Date().toISOString();
+    const candidate = latestTs && latestTs > nowIso ? latestTs : nowIso;
+    setChatLastReadMap((prev) => {
+      if ((prev[roomId] ?? '') >= candidate) return prev;
+      const next = { ...prev, [roomId]: candidate };
+      saveChatLastReadMap(nrp, next);
+      return next;
+    });
+  }, []);
+
+  const handleActiveChatRoomChange = useCallback(
+    (roomId: string) => {
+      activeChatRoomIdRef.current = roomId;
+      if (activeTabRef.current === 'chat') {
+        markRoomAsRead(roomId);
+      }
+    },
+    [markRoomAsRead]
+  );
+
+  // Mark currently active room as read whenever user switches to tab "Pesan"
+  useEffect(() => {
+    if (activeTab === 'chat' && activeChatRoomIdRef.current) {
+      markRoomAsRead(activeChatRoomIdRef.current);
+    }
+  }, [activeTab, markRoomAsRead]);
+
+  const handleToggleSoundMute = useCallback(() => {
+    setChatSoundMuted((prev) => {
+      const next = !prev;
+      saveChatSoundMuted(next);
+      return next;
+    });
+  }, []);
 
   const syncStatusLabel = useMemo(() => {
     if (!isOnline) return 'Offline — Tersimpan Lokal';
@@ -176,6 +284,17 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3400);
   }, []);
+
+  const showIncomingMessageToast = useCallback(
+    (title: string, text: string, onClick: () => void) => {
+      const id = createId('toast-msg');
+      setToasts((prev) => [...prev.slice(-2), { id, type: 'message', title, text, onClick }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 6000);
+    },
+    []
+  );
 
   const addLog = useCallback((entry: Omit<SecurityLogItem, 'id' | 'timestamp'>) => {
     setLogs((prev) => appendSecurityLog(prev, entry));
@@ -398,10 +517,81 @@ export default function App() {
 
     const msgChannel = subscribeToMessagesRealtime(
       (incoming) => {
+        const currentUser = sessionRef.current;
+        if (!currentUser) return;
+        if (!isRoomVisibleToUser(incoming.roomId, currentUser.nrp)) return;
+
+        const isDuplicate = seenMessageIdsRef.current.has(incoming.id);
+        seenMessageIdsRef.current.add(incoming.id);
+
         setMessages((prev) => {
           if (prev.some((m) => m.id === incoming.id)) return prev;
           return [...prev, incoming];
         });
+
+        if (isDuplicate) return;
+
+        // Auto-discover/promote DM room in sidebar immediately
+        const otherNrp = parseDmRoomId(incoming.roomId, currentUser.nrp);
+        if (otherNrp) {
+          setDmRooms((prev) => {
+            const merged = mergeAndSortDmRooms(
+              prev,
+              [incoming],
+              personnelRef.current,
+              currentUser.nrp
+            );
+            safeStorageSet(STORAGE_KEYS.DM_ROOMS, merged);
+            return merged;
+          });
+        }
+
+        // Notify only for messages sent by others
+        if (incoming.senderNrp.trim() !== currentUser.nrp.trim()) {
+          const isActivelyViewing =
+            activeTabRef.current === 'chat' &&
+            activeChatRoomIdRef.current === incoming.roomId &&
+            !document.hidden;
+
+          if (isActivelyViewing) {
+            markRoomAsRead(incoming.roomId, incoming.timestamp);
+            return;
+          }
+
+          const dirMatch = personnelRef.current.find(
+            (p) => p.nrp.trim() === incoming.senderNrp.trim()
+          );
+          const senderLabel =
+            dirMatch?.nama || incoming.senderName.trim() || `Prajurit ${incoming.senderNrp}`;
+          const roomLabel = otherNrp
+            ? 'Pesan langsung'
+            : CHAT_ROOMS.find((r) => r.id === incoming.roomId)?.code ?? incoming.roomId;
+
+          const openTargetRoom = () => {
+            setRequestedChatRoomId(incoming.roomId);
+            activeChatRoomIdRef.current = incoming.roomId;
+            setActiveTab('chat');
+            markRoomAsRead(incoming.roomId, incoming.timestamp);
+          };
+
+          if (!chatSoundMutedRef.current) {
+            playSoftMessageBeep();
+          }
+
+          showIncomingMessageToast(
+            `Pesan baru dari ${senderLabel} (${incoming.senderNrp})`,
+            `${roomLabel} — Ketuk untuk membuka percakapan.`,
+            openTargetRoom
+          );
+
+          if (document.hidden) {
+            showBrowserMessageNotification(
+              `Pesan baru dari ${senderLabel} (${incoming.senderNrp})`,
+              `Ada pesan terenkripsi baru di ${roomLabel}.`,
+              openTargetRoom
+            );
+          }
+        }
       },
       (deletedId) => {
         setMessages((prev) => prev.filter((m) => m.id !== deletedId));
@@ -415,7 +605,7 @@ export default function App() {
       setNewsRealtimeOk(false);
       setMsgRealtimeOk(false);
     };
-  }, [session]);
+  }, [session, markRoomAsRead, showIncomingMessageToast]);
 
   // Auto-Lock timer & visibility blur
   useEffect(() => {
@@ -610,6 +800,7 @@ export default function App() {
     }
     void signOutAccount().catch(() => undefined);
     hydratedUserIdRef.current = null;
+    seenMessageIdsRef.current.clear();
     setSession(null);
     saveSession(null);
     setPersonnel([]);
@@ -929,10 +1120,12 @@ export default function App() {
         senderName: session.nama,
         payload: msg.payload,
       });
+      seenMessageIdsRef.current.add(saved.id);
       setMessages((prev) => {
         if (prev.some((m) => m.id === saved.id)) return prev;
         return [...prev, saved];
       });
+      markRoomAsRead(saved.roomId, saved.timestamp);
       return true;
     } catch (err) {
       showToast(
@@ -1042,6 +1235,36 @@ export default function App() {
     [news, newsReadIds]
   );
 
+  const visibleDmRooms = useMemo(() => {
+    if (!session?.nrp) return [];
+    return dmRooms.filter((r) => parseDmRoomId(r.id, session.nrp) !== null);
+  }, [dmRooms, session?.nrp]);
+
+  const unreadByRoom = useMemo<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    if (!session?.nrp) return counts;
+    const myNrp = session.nrp.trim();
+    const allowedIds = new Set<string>([
+      ...CHAT_ROOMS.map((r) => r.id),
+      ...visibleDmRooms.map((r) => r.id),
+    ]);
+
+    for (const msg of messages) {
+      if (!allowedIds.has(msg.roomId)) continue;
+      if (msg.senderNrp.trim() === myNrp) continue;
+      const lastRead = chatLastReadMap[msg.roomId] ?? '';
+      if (msg.timestamp > lastRead) {
+        counts[msg.roomId] = (counts[msg.roomId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [messages, visibleDmRooms, chatLastReadMap, session?.nrp]);
+
+  const unreadChatCount = useMemo(
+    () => Object.values(unreadByRoom).reduce((sum, n) => sum + n, 0),
+    [unreadByRoom]
+  );
+
   const resolvedRoomKeys = useMemo(() => {
     const base: Record<string, string> = {
       komando: DEFAULT_ROOM_PASSPHRASE,
@@ -1113,14 +1336,36 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className="py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0"
+                  className="py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
                   style={{
                     color: active ? 'var(--accent-gold)' : 'var(--text-secondary)',
                     borderColor: active ? 'var(--accent-gold)' : 'transparent',
                   }}
                 >
-                  {item.label}
-                  {item.id === 'berita' && unreadNewsCount > 0 ? ` (${unreadNewsCount})` : ''}
+                  <span>{item.label}</span>
+                  {item.id === 'berita' && unreadNewsCount > 0 && (
+                    <span
+                      className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono-tabular font-bold inline-flex items-center justify-center"
+                      style={{
+                        backgroundColor: 'var(--accent-gold)',
+                        color: 'var(--accent-on-gold)',
+                      }}
+                    >
+                      {unreadNewsCount > 99 ? '99+' : unreadNewsCount}
+                    </span>
+                  )}
+                  {item.id === 'chat' && unreadChatCount > 0 && (
+                    <span
+                      className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono-tabular font-bold inline-flex items-center justify-center border"
+                      style={{
+                        backgroundColor: '#dc2626',
+                        color: '#fff9db',
+                        borderColor: '#d4af37',
+                      }}
+                    >
+                      {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -1252,12 +1497,16 @@ export default function App() {
           <ChatAESTab
             user={session}
             messages={messages}
-            dmRooms={dmRooms}
+            dmRooms={visibleDmRooms}
             roomKeys={resolvedRoomKeys}
             settings={settings}
             syncStatusLabel={syncStatusLabel}
             draftText={chatDraft}
             requestedRoomId={requestedChatRoomId}
+            unreadByRoom={unreadByRoom}
+            soundMuted={chatSoundMuted}
+            onToggleSoundMute={handleToggleSoundMute}
+            onActiveRoomChange={handleActiveChatRoomChange}
             onClearRequestedRoom={() => setRequestedChatRoomId(null)}
             onOpenDirectory={() => setActiveTab('personel')}
             onClearDraft={() => setChatDraft('')}
@@ -1367,7 +1616,19 @@ export default function App() {
                     className="absolute top-1.5 right-[20%] min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono-tabular font-bold flex items-center justify-center"
                     style={{ backgroundColor: 'var(--accent-gold)', color: 'var(--accent-on-gold)' }}
                   >
-                    {unreadNewsCount}
+                    {unreadNewsCount > 99 ? '99+' : unreadNewsCount}
+                  </span>
+                )}
+                {item.id === 'chat' && unreadChatCount > 0 && (
+                  <span
+                    className="absolute top-1.5 right-[18%] min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono-tabular font-bold flex items-center justify-center border"
+                    style={{
+                      backgroundColor: '#dc2626',
+                      color: '#fff9db',
+                      borderColor: '#d4af37',
+                    }}
+                  >
+                    {unreadChatCount > 99 ? '99+' : unreadChatCount}
                   </span>
                 )}
               </button>

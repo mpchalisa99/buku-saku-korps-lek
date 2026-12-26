@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
+  BellRing,
   Check,
   Code2,
   Copy,
@@ -12,6 +14,8 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type {
@@ -23,6 +27,10 @@ import type {
 import { createId, decryptTextAES, encryptTextAES } from '../lib/crypto';
 import { CHAT_ROOMS, DEFAULT_ROOM_PASSPHRASE } from '../lib/storage';
 import { copyToClipboard, formatShortTime } from '../lib/format';
+import {
+  getBrowserNotificationPermission,
+  isBrowserNotificationSupported,
+} from '../lib/chatNotify';
 
 interface ChatAESTabProps {
   user: SessionUser;
@@ -33,6 +41,10 @@ interface ChatAESTabProps {
   syncStatusLabel: string;
   draftText: string;
   requestedRoomId: string | null;
+  unreadByRoom: Record<string, number>;
+  soundMuted: boolean;
+  onToggleSoundMute: () => void;
+  onActiveRoomChange: (roomId: string) => void;
   onClearRequestedRoom: () => void;
   onOpenDirectory: () => void;
   onClearDraft: () => void;
@@ -57,6 +69,10 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
   syncStatusLabel,
   draftText,
   requestedRoomId,
+  unreadByRoom,
+  soundMuted,
+  onToggleSoundMute,
+  onActiveRoomChange,
   onClearRequestedRoom,
   onOpenDirectory,
   onClearDraft,
@@ -78,6 +94,9 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
   const [keyDraft, setKeyDraft] = useState('');
   const [showKeyPlain, setShowKeyPlain] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(
+    () => getBrowserNotificationPermission()
+  );
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -107,6 +126,32 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
       onClearRequestedRoom();
     }
   }, [requestedRoomId, onClearRequestedRoom]);
+
+  // Notify parent of the currently opened room so it can track active room & mark as read
+  useEffect(() => {
+    onActiveRoomChange(activeRoomId);
+  }, [activeRoomId, onActiveRoomChange]);
+
+  const handleRequestBrowserNotifications = async () => {
+    if (!isBrowserNotificationSupported()) {
+      onToast('info', 'Browser ini tidak mendukung notifikasi sistem.');
+      return;
+    }
+    try {
+      const result = await Notification.requestPermission();
+      setNotifPermission(result);
+      if (result === 'granted') {
+        onToast('success', 'Notifikasi browser diaktifkan untuk pesan masuk.');
+      } else if (result === 'denied') {
+        onToast(
+          'info',
+          'Izin notifikasi ditolak di pengaturan browser. Anda tetap mendapat notifikasi di dalam aplikasi.'
+        );
+      }
+    } catch {
+      onToast('error', 'Gagal meminta izin notifikasi browser.');
+    }
+  };
 
   useEffect(() => {
     if (draftText) {
@@ -230,19 +275,67 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenDirectory}
-          className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition self-start sm:self-auto"
-          style={{
-            borderColor: 'var(--border-accent)',
-            color: 'var(--accent-gold)',
-            backgroundColor: 'var(--accent-gold-soft)',
-          }}
-        >
-          <Users className="w-4 h-4" />
-          <span>Daftar NRP</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={onToggleSoundMute}
+            title={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
+            aria-label={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
+            className="min-h-[42px] px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition"
+            style={{
+              borderColor: soundMuted ? 'var(--border-subtle)' : 'var(--border-accent)',
+              color: soundMuted ? 'var(--text-muted)' : 'var(--accent-gold)',
+              backgroundColor: soundMuted ? 'var(--bg-surface)' : 'var(--accent-gold-soft)',
+            }}
+          >
+            {soundMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            <span className="hidden sm:inline">{soundMuted ? 'Suara Mati' : 'Suara Aktif'}</span>
+          </button>
+
+          {notifPermission !== 'unsupported' && notifPermission !== 'granted' && (
+            <button
+              type="button"
+              onClick={() => void handleRequestBrowserNotifications()}
+              className="min-h-[42px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+                backgroundColor: 'var(--bg-surface)',
+              }}
+            >
+              <Bell className="w-4 h-4" style={{ color: 'var(--accent-gold)' }} />
+              <span>Aktifkan Notifikasi</span>
+            </button>
+          )}
+
+          {notifPermission === 'granted' && (
+            <span
+              className="min-h-[42px] px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--success)',
+                backgroundColor: 'var(--success-soft)',
+              }}
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Notif Aktif</span>
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenDirectory}
+            className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition"
+            style={{
+              borderColor: 'var(--border-accent)',
+              color: 'var(--accent-gold)',
+              backgroundColor: 'var(--accent-gold-soft)',
+            }}
+          >
+            <Users className="w-4 h-4" />
+            <span>Daftar NRP</span>
+          </button>
+        </div>
       </div>
 
       {/* Main Split Chat Container */}
@@ -252,6 +345,7 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
           {allRooms.map((room) => {
             const active = room.id === activeRoomId;
             const count = messages.filter((m) => m.roomId === room.id).length;
+            const unread = active ? 0 : unreadByRoom[room.id] ?? 0;
             return (
               <button
                 key={room.id}
@@ -260,9 +354,13 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
                   setActiveRoomId(room.id);
                   setMenuOpen(false);
                 }}
-                className="surface-card min-w-[190px] lg:min-w-0 rounded-2xl p-3.5 sm:p-4 text-left transition-colors shrink-0"
+                className="surface-card min-w-[200px] lg:min-w-0 rounded-2xl p-3.5 sm:p-4 text-left transition-colors shrink-0 relative"
                 style={{
-                  borderColor: active ? 'var(--accent-gold)' : 'var(--border-subtle)',
+                  borderColor: active
+                    ? 'var(--accent-gold)'
+                    : unread > 0
+                      ? 'var(--border-accent)'
+                      : 'var(--border-subtle)',
                   backgroundColor: active ? 'var(--accent-gold-soft)' : 'var(--bg-surface)',
                 }}
               >
@@ -272,11 +370,26 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
                     style={{ color: active ? 'var(--accent-gold)' : 'var(--text-muted)' }}
                   >
                     <Lock className="w-3 h-3" />
-                    {room.isDm ? `NRP ${room.dmTargetNrp}` : room.code}
+                    {room.isDm ? `DM · ${room.dmTargetNrp}` : room.code}
                   </span>
-                  <span className="font-mono-tabular" style={{ color: 'var(--text-muted)' }}>
-                    {count > 0 ? `${count} pesan` : 'Kosong'}
-                  </span>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {unread > 0 && (
+                      <span
+                        className="min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-mono-tabular font-bold inline-flex items-center justify-center border"
+                        style={{
+                          backgroundColor: '#dc2626',
+                          color: '#fff9db',
+                          borderColor: '#d4af37',
+                        }}
+                      >
+                        {unread > 99 ? '99+' : unread}
+                      </span>
+                    )}
+                    <span className="font-mono-tabular" style={{ color: 'var(--text-muted)' }}>
+                      {count > 0 ? `${count} pesan` : 'Kosong'}
+                    </span>
+                  </div>
                 </div>
                 <p
                   className="mt-1 text-sm font-semibold truncate"

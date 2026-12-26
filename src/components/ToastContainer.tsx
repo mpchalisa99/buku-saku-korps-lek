@@ -1,12 +1,14 @@
 import React from 'react';
-import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Info, MessageSquareLock, X } from 'lucide-react';
 
-export type ToastType = 'success' | 'error' | 'info';
+export type ToastType = 'success' | 'error' | 'info' | 'message';
 
 export interface ToastMessage {
   id: string;
   type: ToastType;
   text: string;
+  title?: string;
+  onClick?: () => void;
 }
 
 interface ToastContainerProps {
@@ -24,37 +26,74 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
       aria-live="polite"
     >
       {toasts.map((toast) => {
+        const isClickable = Boolean(toast.onClick);
         const icon =
           toast.type === 'success' ? (
             <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--success)' }} />
           ) : toast.type === 'error' ? (
             <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: 'var(--danger)' }} />
+          ) : toast.type === 'message' ? (
+            <MessageSquareLock className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-gold)' }} />
           ) : (
             <Info className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-gold)' }} />
           );
 
+        const borderColor =
+          toast.type === 'error'
+            ? 'var(--danger)'
+            : toast.type === 'success'
+              ? 'var(--success)'
+              : 'var(--border-accent)';
+
         return (
           <div
             key={toast.id}
-            className="pointer-events-auto surface-elevated rounded-xl px-4 py-3 shadow-lg flex items-start gap-3 text-sm"
-            style={{
-              borderColor:
-                toast.type === 'error'
-                  ? 'var(--danger)'
-                  : toast.type === 'success'
-                    ? 'var(--success)'
-                    : 'var(--border-accent)',
-            }}
+            role={isClickable ? 'button' : undefined}
+            tabIndex={isClickable ? 0 : undefined}
+            onClick={
+              isClickable
+                ? () => {
+                    toast.onClick?.();
+                    onDismiss(toast.id);
+                  }
+                : undefined
+            }
+            onKeyDown={
+              isClickable
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toast.onClick?.();
+                      onDismiss(toast.id);
+                    }
+                  }
+                : undefined
+            }
+            className={`pointer-events-auto surface-elevated rounded-xl px-4 py-3 shadow-xl flex items-start gap-3 text-sm transition ${
+              isClickable ? 'cursor-pointer hover:brightness-105 active:scale-[0.99]' : ''
+            }`}
+            style={{ borderColor }}
           >
             <div className="mt-0.5">{icon}</div>
-            <p className="flex-1 leading-snug" style={{ color: 'var(--text-primary)' }}>
-              {toast.text}
-            </p>
+            <div className="flex-1 min-w-0 leading-snug">
+              {toast.title && (
+                <p
+                  className="text-xs font-bold mb-0.5 truncate"
+                  style={{ color: 'var(--accent-gold)' }}
+                >
+                  {toast.title}
+                </p>
+              )}
+              <p style={{ color: 'var(--text-primary)' }}>{toast.text}</p>
+            </div>
             <button
               type="button"
-              onClick={() => onDismiss(toast.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDismiss(toast.id);
+              }}
               aria-label="Tutup notifikasi"
-              className="p-0.5 rounded hover:opacity-70 transition-opacity"
+              className="p-0.5 rounded hover:opacity-70 transition-opacity shrink-0"
               style={{ color: 'var(--text-muted)' }}
             >
               <X className="w-4 h-4" />
