@@ -70,6 +70,7 @@ import {
   mapNewsRow,
   signInWithNrp,
   signOutAccount,
+  signUpWithNrp,
   subscribeToMessagesRealtime,
   subscribeToNewsRealtime,
   supabase,
@@ -488,6 +489,49 @@ export default function App() {
     } else {
       showToast('success', 'Berhasil masuk ke Buku Agenda Lek.');
     }
+  };
+
+  const handleRegister = async (
+    nrp: string,
+    password: string
+  ): Promise<'signed_in' | 'registered'> => {
+    const result = await signUpWithNrp(nrp, password);
+    if (result.session?.user) {
+      hydratedUserIdRef.current = null;
+      await hydrateAuthenticatedSession(
+        result.session.user.id,
+        result.session.user.email
+      );
+      setPinLocked(false);
+      setActiveTab('beranda');
+      addLog({
+        type: 'AUTH',
+        severity: 'info',
+        actorNrp: nrp,
+        message: `Akun NRP ${nrp} berhasil diaktifkan dan masuk.`,
+      });
+      if (settings.usingDefaultPin) {
+        showToast(
+          'success',
+          'Akun aktif. Segera ganti PIN keamanan awal di menu Pengaturan.'
+        );
+      } else {
+        showToast('success', 'Akun berhasil diaktifkan. Selamat bertugas.');
+      }
+      return 'signed_in';
+    }
+
+    addLog({
+      type: 'AUTH',
+      severity: 'info',
+      actorNrp: nrp,
+      message: `Pendaftaran akun NRP ${nrp} berhasil dikirim.`,
+    });
+    showToast(
+      'success',
+      `Akun NRP ${nrp} berhasil diaktifkan. Silakan masuk dengan kata sandi Anda.`
+    );
+    return 'registered';
   };
 
   const handleLogout = () => {
@@ -911,6 +955,7 @@ export default function App() {
           theme={settings.theme}
           onSelectTheme={selectTheme}
           onLogin={handleLogin}
+          onRegister={handleRegister}
           authChecking={authChecking}
         />
         <ToastContainer

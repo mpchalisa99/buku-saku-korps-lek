@@ -138,8 +138,8 @@ export async function signInWithNrp(
   password: string
 ): Promise<Session> {
   const cleanNrp = nrp.replace(/\D/g, '').trim();
-  if (!cleanNrp) {
-    throw new Error('Masukkan NRP prajurit terlebih dahulu.');
+  if (!/^\d{6}$/.test(cleanNrp)) {
+    throw new Error('NRP harus terdiri dari 6 digit angka.');
   }
   if (!password) {
     throw new Error('Masukkan kata sandi pribadi Anda.');
@@ -154,15 +154,100 @@ export async function signInWithNrp(
   if (error || !data.session) {
     const msg = error?.message?.toLowerCase() ?? '';
     if (msg.includes('invalid login credentials')) {
-      throw new Error('NRP atau kata sandi tidak sesuai. Periksa kembali lalu coba lagi.');
+      throw new Error('NRP atau kata sandi salah. Periksa kembali lalu coba lagi.');
+    }
+    if (msg.includes('email not confirmed')) {
+      throw new Error('Akun belum aktif sepenuhnya. Silakan hubungi admin Korps.');
+    }
+    if (msg.includes('rate limit') || msg.includes('too many')) {
+      throw new Error('Terlalu banyak percobaan masuk. Tunggu beberapa saat lalu coba lagi.');
     }
     if (msg.includes('fetch') || msg.includes('network')) {
       throw new Error('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
     }
-    throw new Error(error?.message || 'Gagal masuk. Silakan coba kembali.');
+    throw new Error('Gagal masuk. Periksa kembali NRP dan kata sandi Anda.');
   }
 
   return data.session;
+}
+
+export async function signUpWithNrp(
+  nrp: string,
+  password: string
+): Promise<{ session: Session | null; userId: string | null }> {
+  const cleanNrp = nrp.replace(/\D/g, '').trim();
+  if (!/^\d{6}$/.test(cleanNrp)) {
+    throw new Error('NRP harus terdiri dari 6 digit angka.');
+  }
+  if (password.length < 8) {
+    throw new Error('Kata sandi baru minimal 8 karakter.');
+  }
+
+  const email = nrpToInternalEmail(cleanNrp);
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+  });
+
+  if (error) {
+    const msg = error.message?.toLowerCase() ?? '';
+    if (
+      msg.includes('already registered') ||
+      msg.includes('already exists') ||
+      msg.includes('duplicate')
+    ) {
+      throw new Error('NRP ini sudah aktif sebelumnya. Silakan gunakan tab "Masuk".');
+    }
+    if (
+      msg.includes('not found') ||
+      msg.includes('not registered') ||
+      msg.includes('personnel') ||
+      msg.includes('database error') ||
+      msg.includes('violates') ||
+      msg.includes('forbidden') ||
+      msg.includes('not allowed') ||
+      msg.includes('nrp')
+    ) {
+      throw new Error(
+        'Pendaftaran ditolak. Pastikan NRP Anda terdaftar dalam data 4.200 personel Korps Elektronika TNI AU.'
+      );
+    }
+    if (msg.includes('signups not allowed') || msg.includes('disabled')) {
+      throw new Error('Pendaftaran akun baru sedang dinonaktifkan oleh administrator.');
+    }
+    if (msg.includes('password') || msg.includes('weak') || msg.includes('character')) {
+      throw new Error(
+        'Kata sandi belum memenuhi syarat keamanan. Gunakan minimal 8 karakter kombinasi yang kuat.'
+      );
+    }
+    if (msg.includes('rate limit') || msg.includes('too many')) {
+      throw new Error(
+        'Terlalu banyak percobaan pendaftaran. Silakan tunggu beberapa menit lalu coba kembali.'
+      );
+    }
+    if (msg.includes('fetch') || msg.includes('network')) {
+      throw new Error(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba kembali.'
+      );
+    }
+    throw new Error(
+      'Pendaftaran akun belum berhasil. Pastikan NRP terdaftar dan coba beberapa saat lagi.'
+    );
+  }
+
+  // Supabase returns empty identities array when the account already exists (anti-enumeration mode)
+  if (
+    data.user &&
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    throw new Error('NRP ini sudah aktif sebelumnya. Silakan gunakan tab "Masuk".');
+  }
+
+  return {
+    session: data.session ?? null,
+    userId: data.user?.id ?? null,
+  };
 }
 
 export async function signOutAccount(): Promise<void> {
