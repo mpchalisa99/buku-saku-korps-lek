@@ -1,0 +1,6 @@
+{
+  "name": "Buku Agenda Lek",
+  "description": "Buku Agenda Prajurit Korps Elektronika TNI AU — Aplikasi PWA offline-first terenkripsi AES-256-GCM untuk catatan dinas, berita korps, komunikasi terenkripsi, sketsa taktis, dan referensi saku.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
