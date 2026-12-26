@@ -1,4 +1,4 @@
-const CACHE_NAME = 'buku-agenda-lek-v3.3.0';
+const CACHE_NAME = 'buku-agenda-lek-v3.4.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

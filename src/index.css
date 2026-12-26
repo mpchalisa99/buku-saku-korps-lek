@@ -29,6 +29,31 @@
     --success: #067647;
     --success-soft: rgba(6, 118, 71, 0.12);
     --calendar-today-ring: #0284c7;
+
+    /* Book Agenda Paper & Cover (Kertas Krem) */
+    --book-cover-bg: #dfd2b7;
+    --book-cover-edge: #c7b590;
+    --book-stitch: rgba(159, 123, 24, 0.55);
+    --book-ribbon: #b88e1d;
+    --book-ribbon-dark: #87660e;
+    --paper-bg: #fdfbf7;
+    --paper-edge-1: #f1e9d8;
+    --paper-edge-2: #e5d9c0;
+    --paper-ink: #142238;
+    --paper-ink-secondary: #415066;
+    --paper-ink-muted: #667387;
+    --paper-border: #dfd6c3;
+    --paper-rule: #eae2d0;
+    --paper-pill-bg: #ffffff;
+    --paper-pill-active-bg: #142238;
+    --paper-pill-active-text: #fdfbf7;
+    --paper-date-bg: #f5eedb;
+    --paper-date-border: #e4d5ae;
+    --paper-date-text: #73570f;
+    --paper-accent: #9f7b18;
+    --paper-accent-hover: #b88e1d;
+    --paper-on-accent: #ffffff;
+    --paper-link: #8f6d12;
   }
 
   .dark,
@@ -54,6 +79,31 @@
     --success: #47cd89;
     --success-soft: rgba(71, 205, 137, 0.15);
     --calendar-today-ring: #38bdf8;
+
+    /* Book Agenda Paper & Cover (Gelap Dirgantara) */
+    --book-cover-bg: #0b1d39;
+    --book-cover-edge: #071326;
+    --book-stitch: rgba(212, 175, 55, 0.52);
+    --book-ribbon: #d9b44a;
+    --book-ribbon-dark: #9e7c1f;
+    --paper-bg: #fdfbf7;
+    --paper-edge-1: #ece6d8;
+    --paper-edge-2: #d8d1c2;
+    --paper-ink: #0d1f3c;
+    --paper-ink-secondary: #374a66;
+    --paper-ink-muted: #64748b;
+    --paper-border: #dcd8ce;
+    --paper-rule: #e9e4d8;
+    --paper-pill-bg: #ffffff;
+    --paper-pill-active-bg: #0d1f3c;
+    --paper-pill-active-text: #f9f5eb;
+    --paper-date-bg: #f7eed6;
+    --paper-date-border: #e4d19f;
+    --paper-date-text: #785a10;
+    --paper-accent: #d9b44a;
+    --paper-accent-hover: #e5c35e;
+    --paper-on-accent: #0b1b33;
+    --paper-link: #9a7416;
   }
 
   /* Theme a: Biru + Putih */
@@ -78,6 +128,31 @@
     --success: #6CE9A6;
     --success-soft: rgba(108, 233, 166, 0.18);
     --calendar-today-ring: #FFFFFF;
+
+    /* Book Agenda Paper & Cover (Biru + Putih) */
+    --book-cover-bg: #0c244d;
+    --book-cover-edge: #081938;
+    --book-stitch: rgba(127, 179, 232, 0.58);
+    --book-ribbon: #7fb3e8;
+    --book-ribbon-dark: #447fbc;
+    --paper-bg: #fcfdff;
+    --paper-edge-1: #e5eef8;
+    --paper-edge-2: #cfe0f2;
+    --paper-ink: #0f2b5b;
+    --paper-ink-secondary: #35507d;
+    --paper-ink-muted: #5e7497;
+    --paper-border: #d2dfee;
+    --paper-rule: #e4edf7;
+    --paper-pill-bg: #ffffff;
+    --paper-pill-active-bg: #0f2b5b;
+    --paper-pill-active-text: #ffffff;
+    --paper-date-bg: #e9f2fc;
+    --paper-date-border: #b8d5f2;
+    --paper-date-text: #0f2b5b;
+    --paper-accent: #1e5aa8;
+    --paper-accent-hover: #276bc4;
+    --paper-on-accent: #ffffff;
+    --paper-link: #1e5aa8;
   }
 
   /* Theme b: Merah Muda + Putih */
@@ -102,6 +177,31 @@
     --success: #067647;
     --success-soft: rgba(6, 118, 71, 0.12);
     --calendar-today-ring: #0284C7;
+
+    /* Book Agenda Paper & Cover (Merah Muda + Putih) */
+    --book-cover-bg: #de9bb4;
+    --book-cover-edge: #c77b99;
+    --book-stitch: rgba(255, 255, 255, 0.72);
+    --book-ribbon: #c96a8f;
+    --book-ribbon-dark: #9c4768;
+    --paper-bg: #fffcfd;
+    --paper-edge-1: #f7e4ec;
+    --paper-edge-2: #ecccd9;
+    --paper-ink: #38242c;
+    --paper-ink-secondary: #5e4450;
+    --paper-ink-muted: #806371;
+    --paper-border: #ecd3de;
+    --paper-rule: #f5e3eb;
+    --paper-pill-bg: #ffffff;
+    --paper-pill-active-bg: #a8486e;
+    --paper-pill-active-text: #ffffff;
+    --paper-date-bg: #fcebf1;
+    --paper-date-border: #efc6d6;
+    --paper-date-text: #8c3759;
+    --paper-accent: #c96a8f;
+    --paper-accent-hover: #b8587d;
+    --paper-on-accent: #ffffff;
+    --paper-link: #9e3f65;
   }
 
   /* Theme c: Pink */
@@ -126,6 +226,31 @@
     --success: #D1FADF;
     --success-soft: rgba(17, 17, 17, 0.28);
     --calendar-today-ring: #FFFFFF;
+
+    /* Book Agenda Paper & Cover (Pink) */
+    --book-cover-bg: #9f1d4e;
+    --book-cover-edge: #7c143c;
+    --book-stitch: rgba(255, 214, 229, 0.6);
+    --book-ribbon: #ff7aa8;
+    --book-ribbon-dark: #d9467b;
+    --paper-bg: #fffbfd;
+    --paper-edge-1: #f6e1e9;
+    --paper-edge-2: #e9c5d3;
+    --paper-ink: #24131a;
+    --paper-ink-secondary: #543240;
+    --paper-ink-muted: #7b5263;
+    --paper-border: #ebced9;
+    --paper-rule: #f5e0e8;
+    --paper-pill-bg: #ffffff;
+    --paper-pill-active-bg: #111111;
+    --paper-pill-active-text: #ffffff;
+    --paper-date-bg: #ffe7f0;
+    --paper-date-border: #f5bad0;
+    --paper-date-text: #8c1743;
+    --paper-accent: #c92a63;
+    --paper-accent-hover: #e03774;
+    --paper-on-accent: #ffffff;
+    --paper-link: #a61e50;
   }
 
   /* Theme d: Loreng Prima (Sage Green) */
@@ -150,6 +275,31 @@
     --success: #86EFAC;
     --success-soft: rgba(71, 205, 137, 0.2);
     --calendar-today-ring: #A8B094;
+
+    /* Book Agenda Paper & Cover (Loreng Prima) */
+    --book-cover-bg: #2c3324;
+    --book-cover-edge: #1e2318;
+    --book-stitch: rgba(168, 176, 148, 0.55);
+    --book-ribbon: #9ca785;
+    --book-ribbon-dark: #697355;
+    --paper-bg: #f9faf5;
+    --paper-edge-1: #e7eadf;
+    --paper-edge-2: #d6dacb;
+    --paper-ink: #22291c;
+    --paper-ink-secondary: #434d39;
+    --paper-ink-muted: #647058;
+    --paper-border: #d5dacb;
+    --paper-rule: #e4e8dc;
+    --paper-pill-bg: #ffffff;
+    --paper-pill-active-bg: #363d2f;
+    --paper-pill-active-text: #f5f5f5;
+    --paper-date-bg: #edf0e5;
+    --paper-date-border: #cdd3be;
+    --paper-date-text: #394230;
+    --paper-accent: #5e694d;
+    --paper-accent-hover: #6e7a5b;
+    --paper-on-accent: #ffffff;
+    --paper-link: #4b543c;
   }
 
   /* Theme e: Tactical Black */
@@ -174,6 +324,31 @@
     --success: #47CD89;
     --success-soft: rgba(71, 205, 137, 0.16);
     --calendar-today-ring: #B8B8B8;
+
+    /* Book Agenda Paper & Cover (Tactical Black) */
+    --book-cover-bg: #161616;
+    --book-cover-edge: #0a0a0a;
+    --book-stitch: rgba(122, 132, 104, 0.62);
+    --book-ribbon: #7a8468;
+    --book-ribbon-dark: #545b47;
+    --paper-bg: #fafaf7;
+    --paper-edge-1: #e6e6e0;
+    --paper-edge-2: #d4d4cc;
+    --paper-ink: #171815;
+    --paper-ink-secondary: #3f423a;
+    --paper-ink-muted: #64685d;
+    --paper-border: #d8d9d2;
+    --paper-rule: #e6e7e1;
+    --paper-pill-bg: #ffffff;
+    --paper-pill-active-bg: #1c1c1c;
+    --paper-pill-active-text: #ffffff;
+    --paper-date-bg: #eff0ea;
+    --paper-date-border: #cfd2c7;
+    --paper-date-text: #3d4234;
+    --paper-accent: #5f6850;
+    --paper-accent-hover: #6f795e;
+    --paper-on-accent: #ffffff;
+    --paper-link: #49503d;
   }
 
   html {
@@ -301,6 +476,154 @@
     linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
     linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
   background-size: 40px 40px;
+}
+
+/* Physical Open Agenda Book Styling (Upright & Multi-theme) */
+.agenda-leather-frame {
+  position: relative;
+  background-color: var(--book-cover-bg);
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.08), transparent 55%),
+    radial-gradient(ellipse at 80% 100%, rgba(0, 0, 0, 0.24), transparent 55%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.1) 100%);
+  border: 1px solid var(--book-cover-edge);
+  box-shadow:
+    0 18px 40px -16px rgba(0, 0, 0, 0.48),
+    0 4px 12px -4px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.agenda-leather-stitch {
+  position: relative;
+  border: 1px dashed var(--book-stitch);
+}
+
+.agenda-paper-sheet {
+  position: relative;
+  z-index: 10;
+  background-color: var(--paper-bg);
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-border);
+  box-shadow:
+    0 10px 26px -10px rgba(0, 0, 0, 0.22),
+    0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+@media (min-width: 1024px) {
+  .agenda-paper-sheet::before {
+    content: '';
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 50%;
+    width: 36px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    background: linear-gradient(
+      to right,
+      transparent,
+      rgba(0, 0, 0, 0.025) 48%,
+      rgba(0, 0, 0, 0.04) 50%,
+      rgba(0, 0, 0, 0.02) 52%,
+      transparent
+    );
+    border-radius: 999px;
+    z-index: 0;
+  }
+}
+
+.agenda-paper-input {
+  background-color: #ffffff;
+  border: 1px solid var(--paper-border);
+  color: var(--paper-ink);
+  color-scheme: light;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.agenda-paper-input::placeholder {
+  color: var(--paper-ink-muted);
+}
+
+.agenda-paper-input:focus {
+  border-color: var(--paper-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--paper-accent) 20%, transparent);
+  outline: none;
+}
+
+.agenda-paper-btn {
+  background-color: var(--paper-accent);
+  color: var(--paper-on-accent);
+  font-weight: 700;
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--paper-accent) 65%, transparent);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, opacity 150ms ease;
+}
+
+.agenda-paper-btn:hover:not(:disabled) {
+  background-color: var(--paper-accent-hover);
+}
+
+.agenda-paper-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.agenda-paper-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.agenda-ruled-area {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 35px,
+    var(--paper-rule) 35px,
+    var(--paper-rule) 36px
+  );
+  background-position: 0 35px;
+}
+
+.agenda-ribbon {
+  position: absolute;
+  top: -18px;
+  right: 26px;
+  width: 24px;
+  height: 40px;
+  background: linear-gradient(
+    180deg,
+    var(--book-ribbon) 0%,
+    var(--book-ribbon-dark) 100%
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.agenda-ribbon::after {
+  content: '';
+  position: absolute;
+  inset: 0 2px 6px 2px;
+  border-left: 1px solid rgba(255, 255, 255, 0.35);
+  border-right: 1px solid rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+
+.agenda-desk-cover-bg {
+  position: relative;
+  border-radius: 1.5rem;
+  background-color: color-mix(in srgb, var(--book-cover-bg) 88%, var(--bg-canvas));
+  background-image:
+    radial-gradient(circle at 12% 15%, rgba(255, 255, 255, 0.05), transparent 40%),
+    radial-gradient(circle at 88% 85%, rgba(0, 0, 0, 0.16), transparent 45%);
+  border-left: 2px solid var(--book-stitch);
+  border-right: 2px solid var(--book-stitch);
+}
+
+.agenda-bookmark-strip {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--accent-gold);
+  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.38);
 }
 
 /* Scrollbar styling */
