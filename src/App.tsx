@@ -209,25 +209,46 @@ export default function App() {
 
   const hydrateAuthenticatedSession = useCallback(
     async (userId: string, fallbackEmail?: string) => {
-      if (hydratedUserIdRef.current === userId) return;
-      hydratedUserIdRef.current = userId;
-
-      const profile = await fetchUserProfile(userId);
       const emailNrp = fallbackEmail?.split('@')[0]?.replace(/\D/g, '') || '';
-      const resolvedUser: SessionUser = {
+      const fallbackUser: SessionUser = {
         userId,
-        nrp: profile?.nrp || emailNrp || '-',
-        nama: profile?.full_name || `Prajurit ${emailNrp || ''}`.trim(),
-        unit: profile?.unit ?? undefined,
-        role: profile?.role === 'admin' ? 'admin' : 'user',
+        nrp: emailNrp || '-',
+        nama: 'Prajurit Korps Elektronika',
+        role: 'user',
         loggedInAt: new Date().toISOString(),
       };
 
-      setSession(resolvedUser);
-      saveSession(resolvedUser);
+      // Langsung izinkan pengguna yang sudah terautentikasi masuk agar tidak tertahan di login
+      setSession((prev) =>
+        prev && prev.userId === userId ? prev : fallbackUser
+      );
       lastActivityRef.current = Date.now();
 
-      // Ambil data sensitif HANYA setelah login sah
+      if (hydratedUserIdRef.current === userId) return;
+      hydratedUserIdRef.current = userId;
+
+      try {
+        const profile = await fetchUserProfile(userId);
+        const resolvedUser: SessionUser = {
+          userId,
+          nrp: profile?.nrp || fallbackUser.nrp,
+          nama: profile?.full_name || fallbackUser.nama,
+          unit: profile?.unit ?? undefined,
+          role: profile?.role === 'admin' ? 'admin' : 'user',
+          loggedInAt: new Date().toISOString(),
+        };
+        setSession(resolvedUser);
+        saveSession(resolvedUser);
+      } catch (err) {
+        saveSession(fallbackUser);
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Gagal memuat profil prajurit.';
+        showToast('error', message);
+      }
+
+      // Ambil data setelah login sah tanpa memblokir perpindahan layar
       setLoadingPersonnel(true);
       setLoadingNews(true);
 
@@ -318,10 +339,27 @@ export default function App() {
           return;
         }
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          void hydrateAuthenticatedSession(
-            nextSession.user.id,
-            nextSession.user.email
+          const userId = nextSession.user.id;
+          const userEmail = nextSession.user.email;
+          const emailNrp = userEmail?.split('@')[0]?.replace(/\D/g, '') || '';
+          setSession((prev) =>
+            prev && prev.userId === userId
+              ? prev
+              : {
+                  userId,
+                  nrp: emailNrp || '-',
+                  nama: 'Prajurit Korps Elektronika',
+                  role: 'user',
+                  loggedInAt: new Date().toISOString(),
+                }
           );
+          setAuthChecking(false);
+          // Tunda query DB agar tidak bentrok dengan internal auth lock Supabase JS v2
+          window.setTimeout(() => {
+            if (active) {
+              void hydrateAuthenticatedSession(userId, userEmail);
+            }
+          }, 0);
         }
       }
     );
@@ -474,8 +512,18 @@ export default function App() {
 
   const handleLogin = async (nrp: string, password: string) => {
     const authSession = await signInWithNrp(nrp, password);
-    hydratedUserIdRef.current = null;
-    await hydrateAuthenticatedSession(authSession.user.id, authSession.user.email);
+    const emailNrp = authSession.user.email?.split('@')[0]?.replace(/\D/g, '') || nrp;
+    setSession((prev) =>
+      prev && prev.userId === authSession.user.id
+        ? prev
+        : {
+            userId: authSession.user.id,
+            nrp: emailNrp,
+            nama: 'Prajurit Korps Elektronika',
+            role: 'user',
+            loggedInAt: new Date().toISOString(),
+          }
+    );
     setPinLocked(false);
     setActiveTab('beranda');
     addLog({
@@ -484,6 +532,7 @@ export default function App() {
       actorNrp: nrp,
       message: `Masuk dengan akun NRP ${nrp}.`,
     });
+    void hydrateAuthenticatedSession(authSession.user.id, authSession.user.email);
     if (settings.usingDefaultPin) {
       showToast('info', 'Selamat bertugas. Segera ganti PIN awal di Pengaturan.');
     } else {
@@ -497,10 +546,18 @@ export default function App() {
   ): Promise<'signed_in' | 'registered'> => {
     const result = await signUpWithNrp(nrp, password);
     if (result.session?.user) {
-      hydratedUserIdRef.current = null;
-      await hydrateAuthenticatedSession(
-        result.session.user.id,
-        result.session.user.email
+      const uid = result.session.user.id;
+      const emailNrp = result.session.user.email?.split('@')[0]?.replace(/\D/g, '') || nrp;
+      setSession((prev) =>
+        prev && prev.userId === uid
+          ? prev
+          : {
+              userId: uid,
+              nrp: emailNrp,
+              nama: 'Prajurit Korps Elektronika',
+              role: 'user',
+              loggedInAt: new Date().toISOString(),
+            }
       );
       setPinLocked(false);
       setActiveTab('beranda');
@@ -510,6 +567,10 @@ export default function App() {
         actorNrp: nrp,
         message: `Akun NRP ${nrp} berhasil diaktifkan dan masuk.`,
       });
+      void hydrateAuthenticatedSession(
+        result.session.user.id,
+        result.session.user.email
+      );
       if (settings.usingDefaultPin) {
         showToast(
           'success',
@@ -1164,6 +1225,15 @@ export default function App() {
           <PersonnelDirectoryPage
             personnel={personnel}
             loading={loadingPersonnel}
+            isAdmin={session.role === 'admin'}
+            onPasswordResetSuccess={(nrp) =>
+              addLog({
+                type: 'ADMIN',
+                severity: 'warning',
+                actorNrp: session.nrp,
+                message: `Mereset kata sandi akun NRP ${nrp}.`,
+              })
+            }
             onStartDm={handleStartDm}
             onToast={showToast}
             onBack={() => setActiveTab('beranda')}

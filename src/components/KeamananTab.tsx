@@ -46,6 +46,7 @@ import { sanitizePlainText } from '../lib/sanitize';
 import { TacticalSketch } from './TacticalSketch';
 import { ThemePickerGrid } from './ThemePicker';
 import { PersonnelDirectoryPage } from './PersonnelDirectoryPage';
+import { AdminResetPasswordCard } from './AdminResetPasswordCard';
 
 type SecSubTab = 'keamanan' | 'personel' | 'backup' | 'kanban' | 'sketsa' | 'referensi';
 
@@ -574,6 +575,14 @@ export const KeamananTab: React.FC<KeamananTabProps> = ({
                   Demi keamanan, perubahan peran Admin hanya dikelola langsung di server database (bukan dari layar aplikasi).
                 </p>
               </div>
+
+              {user.role === 'admin' && (
+                <AdminResetPasswordCard
+                  onSuccessLog={(nrp) =>
+                    onUpdateSettings({}, `Mereset kata sandi akun NRP ${nrp}.`)
+                  }
+                />
+              )}
             </div>
           </div>
 
@@ -636,6 +645,10 @@ export const KeamananTab: React.FC<KeamananTabProps> = ({
           embedded
           personnel={personnel}
           loading={loadingPersonnel}
+          isAdmin={user.role === 'admin'}
+          onPasswordResetSuccess={(nrp) =>
+            onUpdateSettings({}, `Mereset kata sandi akun NRP ${nrp}.`)
+          }
           onStartDm={onStartDm}
           onToast={onToast}
         />

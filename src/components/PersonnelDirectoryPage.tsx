@@ -12,10 +12,13 @@ import {
 import type { PersonnelRecord } from '../lib/types';
 import { filterAndSortPersonnel, type PersonnelSortKey } from '../lib/personnel';
 import { copyToClipboard } from '../lib/format';
+import { AdminResetPasswordCard } from './AdminResetPasswordCard';
 
 interface PersonnelDirectoryPageProps {
   personnel: PersonnelRecord[];
   loading?: boolean;
+  isAdmin?: boolean;
+  onPasswordResetSuccess?: (nrp: string) => void;
   onStartDm: (record: PersonnelRecord) => void;
   onToast: (type: 'success' | 'error' | 'info', text: string) => void;
   onBack?: () => void;
@@ -34,6 +37,8 @@ const SORT_OPTIONS: Array<{ key: PersonnelSortKey; label: string }> = [
 export const PersonnelDirectoryPage: React.FC<PersonnelDirectoryPageProps> = ({
   personnel,
   loading = false,
+  isAdmin = false,
+  onPasswordResetSuccess,
   onStartDm,
   onToast,
   onBack,
@@ -102,6 +107,11 @@ export const PersonnelDirectoryPage: React.FC<PersonnelDirectoryPageProps> = ({
             </p>
           </div>
         </div>
+      )}
+
+      {/* Admin-only Reset Password Card */}
+      {isAdmin && (
+        <AdminResetPasswordCard onSuccessLog={onPasswordResetSuccess} />
       )}
 
       {/* Search & Sort Controls */}

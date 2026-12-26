@@ -257,6 +257,86 @@ export async function signOutAccount(): Promise<void> {
   }
 }
 
+export function getResetPasswordEndpoint(): string {
+  if (typeof window !== 'undefined') {
+    const { hostname, protocol } = window.location;
+    if (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      protocol === 'capacitor:' ||
+      protocol === 'ionic:'
+    ) {
+      return 'https://buku-saku-korps-lek.vercel.app/api/reset-password';
+    }
+  }
+  return '/api/reset-password';
+}
+
+export async function resetSoldierPasswordByAdmin(
+  nrp: string,
+  newPassword: string
+): Promise<{ message: string; nrp: string }> {
+  const cleanNrp = nrp.replace(/\D/g, '').trim();
+  if (!/^\d{6}$/.test(cleanNrp)) {
+    throw new Error('NRP prajurit harus terdiri dari 6 digit angka.');
+  }
+  if (newPassword.length < 8) {
+    throw new Error('Kata sandi baru minimal 8 karakter.');
+  }
+
+  const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
+  if (sessionErr || !accessToken) {
+    throw new Error('Sesi login tidak ditemukan. Silakan masuk kembali.');
+  }
+
+  const endpoint = getResetPasswordEndpoint();
+  let res: Response;
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        nrp: cleanNrp,
+        newPassword,
+      }),
+    });
+  } catch {
+    throw new Error(
+      'Tidak dapat menghubungi server reset kata sandi. Periksa koneksi internet Anda.'
+    );
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      'Endpoint reset kata sandi hanya aktif di deployment Vercel / APK produksi.'
+    );
+  }
+
+  const payload = (await res.json()) as {
+    ok?: boolean;
+    nrp?: string;
+    message?: string;
+    error?: string;
+  };
+
+  if (!res.ok || payload.ok === false) {
+    throw new Error(
+      payload.error || 'Gagal mereset kata sandi prajurit.'
+    );
+  }
+
+  return {
+    nrp: payload.nrp || cleanNrp,
+    message:
+      payload.message || `Kata sandi untuk NRP ${cleanNrp} berhasil direset.`,
+  };
+}
+
 export async function fetchUserProfile(userId: string): Promise<ProfileRow | null> {
   const { data, error } = await supabase
     .from('profiles')
