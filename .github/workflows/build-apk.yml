@@ -2,58 +2,74 @@ name: Build Android APK (Capacitor)
 
 on:
   push:
-    branches: [ main ]
+    branches: [main, master]
   workflow_dispatch:
 
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
-      - name: Setup Java 21
+      - name: Setup Java 17 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
-      - name: Prepare web assets & Capacitor
-        run: |
-          mkdir -p www
-          if [ -f package.json ] && grep -q '"build"' package.json; then
-            npm install --legacy-peer-deps
-            npm run build
-          fi
-          if [ -d dist ]; then
-            cp -r dist/* www/
-          else
-            cp index.html manifest.json sw.js www/ 2>/dev/null || true
-            cp -r icons assets images public data www/ 2>/dev/null || true
-          fi
-          if [ ! -f package.json ]; then
-            npm init -y
-          fi
-          npm install --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
-          if [ ! -f capacitor.config.json ]; then
-            printf '{\n  "appId": "id.mil.tniau.bukuagendalek",\n  "appName": "Buku Agenda Lek",\n  "webDir": "www"\n}\n' > capacitor.config.json
-          else
-            node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));c.webDir='www';fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2));"
-          fi
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Add Android platform & sync
+      - name: Install dependencies
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Build production web bundle
+        run: npm run build
+
+      - name: Install Capacitor CLI & Android platform
         run: |
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Point Capacitor webDir to dist and sync Android project
+        run: |
+          node -e "const fs=require('fs');const cfg=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));cfg.webDir='dist';fs.writeFileSync('capacitor.config.json',JSON.stringify(cfg,null,2));"
+          if [ ! -d "android" ]; then npx cap add android; fi
           npx cap sync android
 
-      - name: Build Debug APK
+      - name: Generate Android APK launcher icons from uploaded logo
+        run: |
+          if ! command -v convert >/dev/null 2>&1; then
+            sudo apt-get update -y && sudo apt-get install -y imagemagick
+          fi
+          RES="android/app/src/main/res"
+          SRC="resources/icon.png"
+          ADAPT="resources/icon-adaptive.png"
+          for spec in "mdpi:48:108" "hdpi:72:162" "xhdpi:96:216" "xxhdpi:144:324" "xxxhdpi:192:432"; do
+            IFS=':' read -r density size fgsize <<< "$spec"
+            mkdir -p "$RES/mipmap-$density"
+            convert "$SRC" -resize "${size}x${size}" -strip "$RES/mipmap-$density/ic_launcher.png"
+            convert "$SRC" -resize "${size}x${size}" -alpha set \( +clone -background none -fill white -draw "circle $((size/2)),$((size/2)) $((size/2)),0" \) -compose DstIn -composite -strip "$RES/mipmap-$density/ic_launcher_round.png"
+            convert "$ADAPT" -resize "${fgsize}x${fgsize}" -strip "$RES/mipmap-$density/ic_launcher_foreground.png"
+          done
+          mkdir -p "$RES/values"
+          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#2F6DA8</color>
+          </resources>
+          EOF
+
+      - name: Build Android Debug APK
         working-directory: android
         run: |
           chmod +x gradlew

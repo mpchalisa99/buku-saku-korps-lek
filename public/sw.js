@@ -1,4 +1,4 @@
-const CACHE_NAME = 'buku-agenda-lek-v3.0.0';
+const CACHE_NAME = 'buku-agenda-lek-v3.1.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   '/pwa-maskable-512x512.png',
   '/assets/aistudio/1798198774152_f8dc9fc1.jpg',
   '/assets/aistudio/1794622160588_bf320b0e-picsay__1__166e4b0f.png',
+  '/assets/aistudio/logo__1__e302efb4.png',
 ];
 
 self.addEventListener('install', (event) => {
