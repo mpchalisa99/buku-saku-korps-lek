@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   Calendar,
   Eye,
@@ -595,6 +597,8 @@ export default function App() {
     return 'registered';
   };
 
+  const isNativeApp = useMemo(() => Capacitor.isNativePlatform(), []);
+
   const handleLogout = () => {
     if (session) {
       addLog({
@@ -611,8 +615,49 @@ export default function App() {
     setPersonnel([]);
     setNews([]);
     setMessages([]);
+    setRoomKeys({});
+    safeSessionSet(STORAGE_KEYS.ROOM_KEYS_SESSION, {});
+    setChatDraft('');
+    setPendingAgendaId(null);
+    setRequestedChatRoomId(null);
     setPinLocked(false);
     setPrivacyBlur(false);
+  };
+
+  const handleRequestLogout = () => {
+    requestConfirm({
+      title: 'Keluar dari Akun?',
+      message: 'Keluar dari akun NRP saat ini?',
+      cancelLabel: 'Batal',
+      confirmLabel: 'Ya, Keluar',
+      destructive: true,
+      onConfirm: handleLogout,
+    });
+  };
+
+  const handleRequestExit = () => {
+    requestConfirm({
+      title: 'Tutup Aplikasi?',
+      message: 'Tutup aplikasi Buku Agenda Lek?',
+      cancelLabel: 'Batal',
+      confirmLabel: 'Tutup Aplikasi',
+      destructive: true,
+      onConfirm: () => {
+        if (Capacitor.isNativePlatform()) {
+          void CapacitorApp.exitApp().catch(() => {
+            showToast(
+              'info',
+              'Untuk menutup aplikasi, silakan tekan tombol kembali atau geser keluar aplikasi ini.'
+            );
+          });
+        } else {
+          showToast(
+            'info',
+            'Untuk menutup di browser, silakan tutup tab atau geser keluar aplikasi ini.'
+          );
+        }
+      },
+    });
   };
 
   const handleSubmitPin = async (pin: string): Promise<boolean> => {
@@ -1151,6 +1196,9 @@ export default function App() {
             onQuickSaveAgenda={handleQuickSaveAgenda}
             onOpenDirectory={() => setActiveTab('personel')}
             onOpenSecuritySettings={() => setActiveTab('keamanan')}
+            isNativeApp={isNativeApp}
+            onRequestLogout={handleRequestLogout}
+            onRequestExit={handleRequestExit}
             quickInputRef={quickInputRef}
           />
         )}
@@ -1258,6 +1306,7 @@ export default function App() {
             onTogglePrivacy={() => setPrivacyBlur((v) => !v)}
             onLockNow={() => setPinLocked(true)}
             onLogout={handleLogout}
+            onRequestExit={handleRequestExit}
             onUpdateSettings={updateSettings}
             onRestoreSnapshot={handleRestoreSnapshot}
             onSaveKanban={handleSaveKanban}

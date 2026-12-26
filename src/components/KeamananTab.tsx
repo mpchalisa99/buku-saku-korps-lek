@@ -13,6 +13,7 @@ import {
   LogOut,
   Palette,
   Plus,
+  Power,
   Search,
   ShieldCheck,
   Trash2,
@@ -67,6 +68,7 @@ interface KeamananTabProps {
   onTogglePrivacy: () => void;
   onLockNow: () => void;
   onLogout: () => void;
+  onRequestExit?: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>, logMsg?: string) => void;
   onRestoreSnapshot: (snap: AppDataSnapshot) => void;
   onSaveKanban: (items: KanbanTask[]) => void;
@@ -79,6 +81,7 @@ interface KeamananTabProps {
     title: string;
     message: string;
     confirmLabel: string;
+    cancelLabel?: string;
     destructive?: boolean;
     onConfirm: () => void;
   }) => void;
@@ -110,6 +113,7 @@ export const KeamananTab: React.FC<KeamananTabProps> = ({
   onTogglePrivacy,
   onLockNow,
   onLogout,
+  onRequestExit,
   onUpdateSettings,
   onRestoreSnapshot,
   onSaveKanban,
@@ -475,18 +479,31 @@ export const KeamananTab: React.FC<KeamananTabProps> = ({
                   type="button"
                   onClick={() =>
                     onRequestConfirm({
-                      title: 'Keluar dari Sesi NRP?',
-                      message: `Anda masuk sebagai ${user.nama} (NRP ${user.nrp}). Catatan lokal tetap tersimpan di perangkat ini.`,
-                      confirmLabel: 'Keluar',
+                      title: 'Keluar dari Akun?',
+                      message: 'Keluar dari akun NRP saat ini?',
+                      cancelLabel: 'Batal',
+                      confirmLabel: 'Ya, Keluar',
+                      destructive: true,
                       onConfirm: onLogout,
                     })
                   }
-                  className="min-h-[44px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap"
+                  className="min-h-[44px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap transition hover:border-[var(--danger)] hover:bg-[var(--danger-soft)]"
                   style={{ borderColor: 'var(--border-subtle)', color: 'var(--danger)' }}
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Keluar</span>
                 </button>
+                {onRequestExit && (
+                  <button
+                    type="button"
+                    onClick={onRequestExit}
+                    className="min-h-[44px] px-4 rounded-xl border text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap transition hover:border-[var(--danger)] hover:bg-[var(--danger-soft)]"
+                    style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                  >
+                    <Power className="w-4 h-4" style={{ color: 'var(--danger)' }} />
+                    <span>Exit</span>
+                  </button>
+                )}
               </div>
             </section>
 

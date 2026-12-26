@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  LogOut,
   Pin,
   Plus,
+  Power,
   Search,
 } from 'lucide-react';
 import type {
@@ -38,6 +40,9 @@ interface BerandaTabProps {
   onQuickSaveAgenda: (entry: AgendaEntry) => void;
   onOpenDirectory: () => void;
   onOpenSecuritySettings: () => void;
+  isNativeApp?: boolean;
+  onRequestLogout?: () => void;
+  onRequestExit?: () => void;
   quickInputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
@@ -83,6 +88,9 @@ export const BerandaTab: React.FC<BerandaTabProps> = ({
   onQuickSaveAgenda,
   onOpenDirectory,
   onOpenSecuritySettings,
+  isNativeApp = false,
+  onRequestLogout,
+  onRequestExit,
   quickInputRef,
 }) => {
   const today = toLocalDateString();
@@ -214,6 +222,42 @@ export const BerandaTab: React.FC<BerandaTabProps> = ({
             <Search className="w-4 h-4" />
             <span>Direktori</span>
           </button>
+
+          {onRequestLogout && (
+            <button
+              type="button"
+              onClick={onRequestLogout}
+              title="Keluar dari akun NRP"
+              aria-label="Keluar dari akun NRP"
+              className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition hover:border-[var(--danger)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-secondary)',
+                backgroundColor: 'var(--bg-surface)',
+              }}
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Keluar</span>
+            </button>
+          )}
+
+          {isNativeApp && onRequestExit && (
+            <button
+              type="button"
+              onClick={onRequestExit}
+              title="Tutup aplikasi"
+              aria-label="Tutup aplikasi"
+              className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition hover:border-[var(--danger)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--danger)',
+                backgroundColor: 'var(--danger-soft)',
+              }}
+            >
+              <Power className="w-4 h-4" />
+              <span>Exit</span>
+            </button>
+          )}
         </div>
       </section>
 
