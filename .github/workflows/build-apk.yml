@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p www
           if [ -f package.json ] && grep -q '"build"' package.json; then
-            npm install
+            npm install --legacy-peer-deps
             npm run build
           fi
           if [ -d dist ]; then
@@ -39,7 +39,7 @@ jobs:
           if [ ! -f package.json ]; then
             npm init -y
           fi
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
           if [ ! -f capacitor.config.json ]; then
             printf '{\n  "appId": "id.mil.tniau.bukuagendalek",\n  "appName": "Buku Agenda Lek",\n  "webDir": "www"\n}\n' > capacitor.config.json
           else
