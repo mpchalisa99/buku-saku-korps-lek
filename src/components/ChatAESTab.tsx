@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bell,
-  BellRing,
   Check,
   Code2,
   Copy,
@@ -9,31 +7,28 @@ import {
   EyeOff,
   KeyRound,
   Lock,
+  MessageSquarePlus,
   MoreVertical,
   Send,
   ShieldCheck,
   Trash2,
-  Users,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import type {
   AppSettings,
   ChatMessage,
   ChatRoom,
+  PersonnelRecord,
   SessionUser,
 } from '../lib/types';
 import { createId, decryptTextAES, encryptTextAES } from '../lib/crypto';
 import { CHAT_ROOMS, DEFAULT_ROOM_PASSPHRASE } from '../lib/storage';
 import { copyToClipboard, formatShortTime } from '../lib/format';
-import {
-  getBrowserNotificationPermission,
-  isBrowserNotificationSupported,
-} from '../lib/chatNotify';
+import { DirectoryDrawer } from './DirectoryDrawer';
 
 interface ChatAESTabProps {
   user: SessionUser;
+  personnel: PersonnelRecord[];
   messages: ChatMessage[];
   dmRooms: ChatRoom[];
   roomKeys: Record<string, string>;
@@ -42,11 +37,9 @@ interface ChatAESTabProps {
   draftText: string;
   requestedRoomId: string | null;
   unreadByRoom: Record<string, number>;
-  soundMuted: boolean;
-  onToggleSoundMute: () => void;
   onActiveRoomChange: (roomId: string) => void;
+  onStartDm: (record: PersonnelRecord) => void;
   onClearRequestedRoom: () => void;
-  onOpenDirectory: () => void;
   onClearDraft: () => void;
   onChangeRoomKey: (roomId: string, key: string) => void;
   onSendMessage: (msg: ChatMessage) => Promise<boolean>;
@@ -63,18 +56,18 @@ interface ChatAESTabProps {
 
 export const ChatAESTab: React.FC<ChatAESTabProps> = ({
   user,
+  personnel,
   messages,
   dmRooms,
   roomKeys,
+  settings,
   syncStatusLabel,
   draftText,
   requestedRoomId,
   unreadByRoom,
-  soundMuted,
-  onToggleSoundMute,
   onActiveRoomChange,
+  onStartDm,
   onClearRequestedRoom,
-  onOpenDirectory,
   onClearDraft,
   onChangeRoomKey,
   onSendMessage,
@@ -94,9 +87,7 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
   const [keyDraft, setKeyDraft] = useState('');
   const [showKeyPlain, setShowKeyPlain] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(
-    () => getBrowserNotificationPermission()
-  );
+  const [showDirectoryModal, setShowDirectoryModal] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -131,27 +122,6 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
   useEffect(() => {
     onActiveRoomChange(activeRoomId);
   }, [activeRoomId, onActiveRoomChange]);
-
-  const handleRequestBrowserNotifications = async () => {
-    if (!isBrowserNotificationSupported()) {
-      onToast('info', 'Browser ini tidak mendukung notifikasi sistem.');
-      return;
-    }
-    try {
-      const result = await Notification.requestPermission();
-      setNotifPermission(result);
-      if (result === 'granted') {
-        onToast('success', 'Notifikasi browser diaktifkan untuk pesan masuk.');
-      } else if (result === 'denied') {
-        onToast(
-          'info',
-          'Izin notifikasi ditolak di pengaturan browser. Anda tetap mendapat notifikasi di dalam aplikasi.'
-        );
-      }
-    } catch {
-      onToast('error', 'Gagal meminta izin notifikasi browser.');
-    }
-  };
 
   useEffect(() => {
     if (draftText) {
@@ -275,67 +245,14 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={onToggleSoundMute}
-            title={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
-            aria-label={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
-            className="min-h-[42px] px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition"
-            style={{
-              borderColor: soundMuted ? 'var(--border-subtle)' : 'var(--border-accent)',
-              color: soundMuted ? 'var(--text-muted)' : 'var(--accent-gold)',
-              backgroundColor: soundMuted ? 'var(--bg-surface)' : 'var(--accent-gold-soft)',
-            }}
-          >
-            {soundMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            <span className="hidden sm:inline">{soundMuted ? 'Suara Mati' : 'Suara Aktif'}</span>
-          </button>
-
-          {notifPermission !== 'unsupported' && notifPermission !== 'granted' && (
-            <button
-              type="button"
-              onClick={() => void handleRequestBrowserNotifications()}
-              className="min-h-[42px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
-                backgroundColor: 'var(--bg-surface)',
-              }}
-            >
-              <Bell className="w-4 h-4" style={{ color: 'var(--accent-gold)' }} />
-              <span>Aktifkan Notifikasi</span>
-            </button>
-          )}
-
-          {notifPermission === 'granted' && (
-            <span
-              className="min-h-[42px] px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--success)',
-                backgroundColor: 'var(--success-soft)',
-              }}
-            >
-              <BellRing className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Notif Aktif</span>
-            </span>
-          )}
-
-          <button
-            type="button"
-            onClick={onOpenDirectory}
-            className="min-h-[42px] px-4 rounded-xl border text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition"
-            style={{
-              borderColor: 'var(--border-accent)',
-              color: 'var(--accent-gold)',
-              backgroundColor: 'var(--accent-gold-soft)',
-            }}
-          >
-            <Users className="w-4 h-4" />
-            <span>Daftar NRP</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowDirectoryModal(true)}
+          className="btn-gold min-h-[44px] px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-95 transition self-start sm:self-auto"
+        >
+          <MessageSquarePlus className="w-4 h-4" />
+          <span>Chat Baru (Direktori)</span>
+        </button>
       </div>
 
       {/* Main Split Chat Container */}
@@ -437,10 +354,11 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-label="Opsi lanjutan ruang pesan"
                 aria-expanded={menuOpen}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border transition-opacity hover:opacity-80"
+                className="min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-opacity hover:opacity-80"
                 style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
               >
                 <MoreVertical className="w-4 h-4" />
+                <span>Opsi</span>
               </button>
 
               {menuOpen && (
@@ -635,10 +553,10 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
               type="submit"
               disabled={!composer.trim() || sending}
               aria-label="Kirim pesan"
-              className="btn-gold min-h-[46px] min-w-[48px] px-4 rounded-xl inline-flex items-center justify-center gap-2 shrink-0"
+              className="btn-gold min-h-[46px] px-4 rounded-xl inline-flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
             >
               <Send className="w-4 h-4" />
-              <span className="hidden sm:inline text-sm">Kirim</span>
+              <span className="text-sm font-semibold">Kirim</span>
             </button>
           </form>
         </section>
@@ -717,6 +635,16 @@ export const ChatAESTab: React.FC<ChatAESTabProps> = ({
           </form>
         </div>
       )}
+
+      {/* Unified Directory Modal for Starting DM */}
+      <DirectoryDrawer
+        open={showDirectoryModal}
+        onClose={() => setShowDirectoryModal(false)}
+        personnel={personnel}
+        adminNrp={settings.adminNrp}
+        title="Direktori Personel — Mulai Pesan"
+        onSelect={(person) => onStartDm(person)}
+      />
     </div>
   );
 };

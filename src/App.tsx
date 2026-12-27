@@ -4,15 +4,11 @@ import { App as CapacitorApp } from '@capacitor/app';
 import {
   Calendar,
   Eye,
-  EyeOff,
   Home,
-  Lock,
+  Menu,
   MessageSquareLock,
   Newspaper,
   NotebookPen,
-  Palette,
-  Plus,
-  Shield,
   WifiOff,
 } from 'lucide-react';
 import type {
@@ -32,6 +28,7 @@ import type {
   SecurityLogItem,
   SessionUser,
   SocialChannel,
+  TextScaleMode,
   ThemeMode,
 } from './lib/types';
 import {
@@ -49,17 +46,19 @@ import {
   loadSketches,
   CHAT_ROOMS,
   loadSocialChannels,
+  loadTextScale,
   safeSessionGet,
   safeSessionSet,
   safeStorageGet,
   safeStorageSet,
   saveNewsReadIds,
   saveSession,
+  saveTextScale,
   STORAGE_KEYS,
 } from './lib/storage';
 import { createId, generateRandomHex, hashPin } from './lib/crypto';
 import { buildDmRoomId } from './lib/personnel';
-import { applyThemeToDocument, getThemeDef } from './lib/themes';
+import { applyTextScaleToDocument, applyThemeToDocument, getThemeDef } from './lib/themes';
 import { sanitizeHttpUrl, sanitizePlainText } from './lib/sanitize';
 import { toLocalDateString } from './lib/format';
 import {
@@ -101,6 +100,7 @@ import { ChatAESTab } from './components/ChatAESTab';
 import { KeamananTab } from './components/KeamananTab';
 import { PersonnelDirectoryPage } from './components/PersonnelDirectoryPage';
 import { ThemePickerModal } from './components/ThemePicker';
+import { AppMenuSheet } from './components/AppMenuSheet';
 import { ConfirmModal, type ConfirmState } from './components/ConfirmModal';
 import { ToastContainer, type ToastMessage, type ToastType } from './components/ToastContainer';
 
@@ -156,6 +156,8 @@ export default function App() {
   const [pinLocked, setPinLocked] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
   const [showThemeModal, setShowThemeModal] = useState(false);
+  const [showAppMenu, setShowAppMenu] = useState(false);
+  const [textScale, setTextScale] = useState<TextScaleMode>(() => loadTextScale());
   const [chatDraft, setChatDraft] = useState('');
   const [chatLastReadMap, setChatLastReadMap] = useState<Record<string, string>>({});
   const [chatSoundMuted, setChatSoundMuted] = useState<boolean>(() => loadChatSoundMuted());
@@ -304,10 +306,26 @@ export default function App() {
     setConfirmState({ ...opts, open: true });
   }, []);
 
-  // Apply selected color theme
+  // Apply selected color theme & readable text scale
   useEffect(() => {
     applyThemeToDocument(settings.theme);
   }, [settings.theme]);
+
+  useEffect(() => {
+    applyTextScaleToDocument(textScale);
+  }, [textScale]);
+
+  const handleChangeTextScale = useCallback(
+    (scale: TextScaleMode) => {
+      setTextScale(scale);
+      saveTextScale(scale);
+      showToast(
+        'success',
+        scale === 'besar' ? 'Mode Teks Besar (Nyaman) diaktifkan.' : 'Mode Teks Normal diaktifkan.'
+      );
+    },
+    [showToast]
+  );
 
   // Initialize salted local PIN hash once
   useEffect(() => {
@@ -1085,16 +1103,6 @@ export default function App() {
     showToast('success', 'Catatan baru dibuat.');
   };
 
-  const handleFabClick = () => {
-    if (!session) return;
-    if (activeTab === 'beranda' && quickInputRef.current) {
-      quickInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      window.setTimeout(() => quickInputRef.current?.focus(), 200);
-      return;
-    }
-    handleAddAgendaForDate(toLocalDateString());
-  };
-
   // Messaging handlers (E2E AES-256-GCM before sending to Supabase)
   const handleChangeRoomKey = (roomId: string, key: string) => {
     setRoomKeys((prev) => {
@@ -1275,8 +1283,6 @@ export default function App() {
     return { ...base, ...roomKeys };
   }, [roomKeys]);
 
-  const showFab = activeTab === 'beranda' || activeTab === 'catatan';
-
   if (!session) {
     return (
       <>
@@ -1371,49 +1377,21 @@ export default function App() {
             })}
           </nav>
 
-          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+          <div className="flex items-center shrink-0">
             <button
               type="button"
-              onClick={() => setActiveTab('keamanan')}
-              aria-label="Pengaturan dan Keamanan"
-              title="Pengaturan & Keamanan"
-              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition active:scale-95"
+              onClick={() => setShowAppMenu(true)}
+              aria-label="Buka Menu Aplikasi"
+              aria-expanded={showAppMenu}
+              className="min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap active:scale-95 transition"
               style={{
-                color: activeTab === 'keamanan' ? 'var(--accent-on-gold)' : 'var(--accent-gold)',
-                backgroundColor: activeTab === 'keamanan' ? 'var(--accent-gold)' : 'transparent',
+                borderColor: 'var(--border-accent)',
+                color: 'var(--accent-gold)',
+                backgroundColor: 'var(--accent-gold-soft)',
               }}
             >
-              <Shield className="w-[18px] h-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setPrivacyBlur((v) => !v)}
-              aria-label={privacyBlur ? 'Matikan Blur Layar' : 'Aktifkan Blur Layar'}
-              title={privacyBlur ? 'Matikan Blur' : 'Blur Layar'}
-              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition hover:bg-black/5 dark:hover:bg-white/5 active:scale-95"
-              style={{ color: privacyBlur ? 'var(--accent-gold)' : 'var(--text-secondary)' }}
-            >
-              {privacyBlur ? <Eye className="w-[18px] h-[18px]" /> : <EyeOff className="w-[18px] h-[18px]" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPinLocked(true)}
-              aria-label="Kunci Layar"
-              title="Kunci Layar"
-              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition hover:bg-black/5 dark:hover:bg-white/5 active:scale-95"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <Lock className="w-[18px] h-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowThemeModal(true)}
-              aria-label="Pilih Tema Warna"
-              title={`Tema: ${getThemeDef(settings.theme).name}`}
-              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition hover:bg-black/5 dark:hover:bg-white/5 active:scale-95"
-              style={{ color: 'var(--accent-gold)' }}
-            >
-              <Palette className="w-[18px] h-[18px]" />
+              <Menu className="w-4 h-4" />
+              <span>Menu</span>
             </button>
           </div>
         </div>
@@ -1441,9 +1419,6 @@ export default function App() {
             onQuickSaveAgenda={handleQuickSaveAgenda}
             onOpenDirectory={() => setActiveTab('personel')}
             onOpenSecuritySettings={() => setActiveTab('keamanan')}
-            isNativeApp={isNativeApp}
-            onRequestLogout={handleRequestLogout}
-            onRequestExit={handleRequestExit}
             quickInputRef={quickInputRef}
           />
         )}
@@ -1496,6 +1471,7 @@ export default function App() {
         {activeTab === 'chat' && (
           <ChatAESTab
             user={session}
+            personnel={personnel}
             messages={messages}
             dmRooms={visibleDmRooms}
             roomKeys={resolvedRoomKeys}
@@ -1504,11 +1480,9 @@ export default function App() {
             draftText={chatDraft}
             requestedRoomId={requestedChatRoomId}
             unreadByRoom={unreadByRoom}
-            soundMuted={chatSoundMuted}
-            onToggleSoundMute={handleToggleSoundMute}
             onActiveRoomChange={handleActiveChatRoomChange}
+            onStartDm={handleStartDm}
             onClearRequestedRoom={() => setRequestedChatRoomId(null)}
-            onOpenDirectory={() => setActiveTab('personel')}
             onClearDraft={() => setChatDraft('')}
             onChangeRoomKey={handleChangeRoomKey}
             onSendMessage={handleSendMessage}
@@ -1540,9 +1514,9 @@ export default function App() {
         {activeTab === 'keamanan' && (
           <KeamananTab
             user={session}
-            personnel={personnel}
-            loadingPersonnel={loadingPersonnel}
             settings={settings}
+            textScale={textScale}
+            onChangeTextScale={handleChangeTextScale}
             syncStatusLabel={syncStatusLabel}
             logs={logs}
             kanban={kanban}
@@ -1551,7 +1525,6 @@ export default function App() {
             snapshot={snapshot}
             privacyBlur={privacyBlur}
             onSelectTheme={selectTheme}
-            onStartDm={handleStartDm}
             onTogglePrivacy={() => setPrivacyBlur((v) => !v)}
             onLockNow={() => setPinLocked(true)}
             onLogout={handleLogout}
@@ -1573,29 +1546,13 @@ export default function App() {
         )}
       </main>
 
-      {/* Gold Floating Action Button (+) — only on Beranda & Catatan */}
-      {showFab && (
-        <button
-          type="button"
-          onClick={handleFabClick}
-          aria-label="Buat catatan cepat"
-          title="Catatan Baru"
-          className="no-print btn-gold fixed right-4 sm:right-6 z-30 w-13 h-13 rounded-full shadow-xl flex items-center justify-center lg:bottom-7"
-          style={{
-            bottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))',
-          }}
-        >
-          <Plus className="w-6 h-6" strokeWidth={2.5} />
-        </button>
-      )}
-
-      {/* Thumb-Zone Bottom 5-Tab Navigation */}
+      {/* Thumb-Zone Bottom 5-Tab Navigation (Large easy-to-tap portrait targets) */}
       <nav
         aria-label="Navigasi bawah"
         className="no-print lg:hidden nav-bar-glass fixed bottom-0 left-0 right-0 z-40 border-t safe-pb safe-pl safe-pr"
         style={{ borderColor: 'var(--border-subtle)' }}
       >
-        <div className="grid grid-cols-5 h-16 items-center">
+        <div className="grid grid-cols-5 h-[68px] items-center px-1">
           {BOTTOM_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -1604,16 +1561,19 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className="relative flex flex-col items-center justify-center min-h-[48px] transition active:scale-95"
-                style={{ color: active ? 'var(--accent-gold)' : 'var(--text-muted)' }}
+                className="relative flex flex-col items-center justify-center min-h-[56px] rounded-xl transition active:scale-95"
+                style={{
+                  color: active ? 'var(--accent-gold)' : 'var(--text-muted)',
+                  backgroundColor: active ? 'var(--accent-gold-soft)' : 'transparent',
+                }}
               >
-                <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.9} />
-                <span className="mt-1 text-[10px] font-medium tracking-tight leading-none whitespace-nowrap">
+                <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 2} />
+                <span className="mt-1 text-[11px] font-semibold tracking-tight leading-none whitespace-nowrap">
                   {item.label}
                 </span>
                 {item.id === 'berita' && unreadNewsCount > 0 && (
                   <span
-                    className="absolute top-1.5 right-[20%] min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono-tabular font-bold flex items-center justify-center"
+                    className="absolute top-1.5 right-[16%] min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono-tabular font-bold flex items-center justify-center"
                     style={{ backgroundColor: 'var(--accent-gold)', color: 'var(--accent-on-gold)' }}
                   >
                     {unreadNewsCount > 99 ? '99+' : unreadNewsCount}
@@ -1621,7 +1581,7 @@ export default function App() {
                 )}
                 {item.id === 'chat' && unreadChatCount > 0 && (
                   <span
-                    className="absolute top-1.5 right-[18%] min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono-tabular font-bold flex items-center justify-center border"
+                    className="absolute top-1.5 right-[14%] min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono-tabular font-bold flex items-center justify-center border"
                     style={{
                       backgroundColor: '#dc2626',
                       color: '#fff9db',
@@ -1701,6 +1661,28 @@ export default function App() {
         activeTheme={settings.theme}
         onSelectTheme={selectTheme}
         onClose={() => setShowThemeModal(false)}
+      />
+
+      {/* Unified Menu & Pengaturan Sheet */}
+      <AppMenuSheet
+        open={showAppMenu}
+        onClose={() => setShowAppMenu(false)}
+        user={session}
+        textScale={textScale}
+        onChangeTextScale={handleChangeTextScale}
+        activeTheme={settings.theme}
+        onOpenThemePicker={() => setShowThemeModal(true)}
+        privacyBlur={privacyBlur}
+        onTogglePrivacy={() => setPrivacyBlur((v) => !v)}
+        soundMuted={chatSoundMuted}
+        onToggleSoundMute={handleToggleSoundMute}
+        onOpenDirectory={() => setActiveTab('personel')}
+        onOpenSecurity={() => setActiveTab('keamanan')}
+        onLockNow={() => setPinLocked(true)}
+        onRequestLogout={handleRequestLogout}
+        onRequestExit={handleRequestExit}
+        isNativeApp={isNativeApp}
+        onToast={showToast}
       />
 
       {/* Non-blocking Confirm Dialog & Toasts */}

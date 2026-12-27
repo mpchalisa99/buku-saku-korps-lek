@@ -1,4 +1,4 @@
-import type { ThemeMode } from './types';
+import type { TextScaleMode, ThemeMode } from './types';
 
 export interface ThemeDefinition {
   id: ThemeMode;
@@ -85,4 +85,8 @@ export function applyThemeToDocument(id: ThemeMode): void {
   if (meta) {
     meta.setAttribute('content', def.metaColor);
   }
+}
+
+export function applyTextScaleToDocument(scale: TextScaleMode): void {
+  document.documentElement.setAttribute('data-text-scale', scale);
 }

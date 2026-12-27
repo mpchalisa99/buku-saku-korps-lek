@@ -6,10 +6,8 @@ import {
   CheckCircle2,
   Circle,
   Clock,
-  LogOut,
   Pin,
   Plus,
-  Power,
   Search,
 } from 'lucide-react';
 import type {
@@ -40,9 +38,6 @@ interface BerandaTabProps {
   onQuickSaveAgenda: (entry: AgendaEntry) => void;
   onOpenDirectory: () => void;
   onOpenSecuritySettings: () => void;
-  isNativeApp?: boolean;
-  onRequestLogout?: () => void;
-  onRequestExit?: () => void;
   quickInputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
@@ -88,9 +83,6 @@ export const BerandaTab: React.FC<BerandaTabProps> = ({
   onQuickSaveAgenda,
   onOpenDirectory,
   onOpenSecuritySettings,
-  isNativeApp = false,
-  onRequestLogout,
-  onRequestExit,
   quickInputRef,
 }) => {
   const today = toLocalDateString();
@@ -180,30 +172,22 @@ export const BerandaTab: React.FC<BerandaTabProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Compact Profile Bar */}
+      {/* Compact Profile Bar (no duplicate logo or duplicate logout/exit controls) */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <img
-            src="/logo-sbp.png"
-            alt="Logo Swa Bhuwana Paksa"
-            referrerPolicy="no-referrer"
-            className="w-11 h-11 rounded-full object-cover shrink-0"
-          />
-          <div className="min-w-0">
-            <p className="text-xs font-mono-tabular truncate" style={{ color: 'var(--accent-gold)' }}>
-              NRP {user.nrp} · {user.nama}
-              {user.unit ? ` · ${user.unit}` : ''}
-              {isAdmin ? ' · Admin' : ''}
-            </p>
-            <div className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              <span>{syncStatusLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {loadingPersonnel
-                  ? 'Memuat direktori...'
-                  : `${personnelCount.toLocaleString('id-ID')} personel`}
-              </span>
-            </div>
+        <div className="min-w-0">
+          <p className="text-sm font-mono-tabular font-semibold truncate" style={{ color: 'var(--accent-gold)' }}>
+            NRP {user.nrp} · {user.nama}
+            {user.unit ? ` · ${user.unit}` : ''}
+            {isAdmin ? ' · Admin' : ''}
+          </p>
+          <div className="flex items-center gap-2 text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+            <span>{syncStatusLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {loadingPersonnel
+                ? 'Memuat direktori...'
+                : `${personnelCount.toLocaleString('id-ID')} personel`}
+            </span>
           </div>
         </div>
 
@@ -212,7 +196,7 @@ export const BerandaTab: React.FC<BerandaTabProps> = ({
           <button
             type="button"
             onClick={onOpenDirectory}
-            className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition"
+            className="min-h-[44px] px-4 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap active:scale-95 transition"
             style={{
               borderColor: 'var(--border-accent)',
               color: 'var(--accent-gold)',
@@ -222,42 +206,6 @@ export const BerandaTab: React.FC<BerandaTabProps> = ({
             <Search className="w-4 h-4" />
             <span>Direktori</span>
           </button>
-
-          {onRequestLogout && (
-            <button
-              type="button"
-              onClick={onRequestLogout}
-              title="Keluar dari akun NRP"
-              aria-label="Keluar dari akun NRP"
-              className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition hover:border-[var(--danger)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)]"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-secondary)',
-                backgroundColor: 'var(--bg-surface)',
-              }}
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Keluar</span>
-            </button>
-          )}
-
-          {isNativeApp && onRequestExit && (
-            <button
-              type="button"
-              onClick={onRequestExit}
-              title="Tutup aplikasi"
-              aria-label="Tutup aplikasi"
-              className="min-h-[40px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition hover:border-[var(--danger)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)]"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--danger)',
-                backgroundColor: 'var(--danger-soft)',
-              }}
-            >
-              <Power className="w-4 h-4" />
-              <span>Exit</span>
-            </button>
-          )}
         </div>
       </section>
 

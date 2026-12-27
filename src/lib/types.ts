@@ -7,6 +7,8 @@ export type ThemeMode =
   | 'loreng-prima'
   | 'tactical-black';
 
+export type TextScaleMode = 'normal' | 'besar';
+
 export type NavTab =
   | 'beranda'
   | 'kalender'
@@ -165,6 +167,7 @@ export interface PocketRefItem {
 
 export interface AppSettings {
   theme: ThemeMode;
+  textScale?: TextScaleMode;
   adminNrp: string;
   pinHash: string;
   pinSalt: string;

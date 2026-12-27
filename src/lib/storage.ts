@@ -12,6 +12,7 @@ import type {
   SecurityLogItem,
   SessionUser,
   SocialChannel,
+  TextScaleMode,
 } from './types';
 import { createId, generateRandomHex } from './crypto';
 import { sanitizeHttpUrl } from './sanitize';
@@ -31,6 +32,7 @@ export const STORAGE_KEYS = {
   LOGS: 'lek_security_logs_v2',
   NEWS_READ_IDS: 'lek_news_read_v2',
   ROOM_KEYS_SESSION: 'lek_room_keys_session_v2',
+  TEXT_SCALE: 'lek_text_scale_v1',
 } as const;
 
 export const DEFAULT_ADMIN_NRP = '526316';
@@ -155,6 +157,7 @@ export function isCloudSyncConfigured(settings: AppSettings): boolean {
 export function getInitialSettings(): AppSettings {
   return {
     theme: 'dark',
+    textScale: 'besar',
     adminNrp: DEFAULT_ADMIN_NRP,
     pinHash: '',
     pinSalt: generateRandomHex(16),
@@ -170,6 +173,24 @@ export function getInitialSettings(): AppSettings {
     firebaseProjectId: String(import.meta.env?.VITE_FIREBASE_PROJECT_ID ?? ''),
     firebaseApiKey: String(import.meta.env?.VITE_FIREBASE_API_KEY ?? ''),
   };
+}
+
+export function loadTextScale(): TextScaleMode {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.TEXT_SCALE);
+    if (raw === 'normal' || raw === 'besar') return raw;
+    return 'besar';
+  } catch {
+    return 'besar';
+  }
+}
+
+export function saveTextScale(mode: TextScaleMode): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.TEXT_SCALE, mode);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function loadSession(): SessionUser | null {

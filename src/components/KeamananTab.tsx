@@ -27,11 +27,11 @@ import type {
   KanbanPriority,
   KanbanStatus,
   KanbanTask,
-  PersonnelRecord,
   PocketRefItem,
   SavedSketch,
   SecurityLogItem,
   SessionUser,
+  TextScaleMode,
   ThemeMode,
 } from '../lib/types';
 import {
@@ -46,16 +46,15 @@ import { getThemeDef } from '../lib/themes';
 import { sanitizePlainText } from '../lib/sanitize';
 import { TacticalSketch } from './TacticalSketch';
 import { ThemePickerGrid } from './ThemePicker';
-import { PersonnelDirectoryPage } from './PersonnelDirectoryPage';
 import { AdminResetPasswordCard } from './AdminResetPasswordCard';
 
-type SecSubTab = 'keamanan' | 'personel' | 'backup' | 'kanban' | 'sketsa' | 'referensi';
+type SecSubTab = 'keamanan' | 'backup' | 'kanban' | 'sketsa' | 'referensi';
 
 interface KeamananTabProps {
   user: SessionUser;
-  personnel: PersonnelRecord[];
-  loadingPersonnel?: boolean;
   settings: AppSettings;
+  textScale: TextScaleMode;
+  onChangeTextScale: (scale: TextScaleMode) => void;
   syncStatusLabel: string;
   logs: SecurityLogItem[];
   kanban: KanbanTask[];
@@ -64,7 +63,6 @@ interface KeamananTabProps {
   snapshot: AppDataSnapshot;
   privacyBlur: boolean;
   onSelectTheme: (theme: ThemeMode) => void;
-  onStartDm: (record: PersonnelRecord) => void;
   onTogglePrivacy: () => void;
   onLockNow: () => void;
   onLogout: () => void;
@@ -98,9 +96,9 @@ const REF_GROUPS: PocketRefItem['group'][] = [
 
 export const KeamananTab: React.FC<KeamananTabProps> = ({
   user,
-  personnel,
-  loadingPersonnel = false,
   settings,
+  textScale,
+  onChangeTextScale,
   syncStatusLabel,
   logs,
   kanban,
@@ -109,7 +107,6 @@ export const KeamananTab: React.FC<KeamananTabProps> = ({
   snapshot,
   privacyBlur,
   onSelectTheme,
-  onStartDm,
   onTogglePrivacy,
   onLockNow,
   onLogout,
@@ -319,7 +316,7 @@ export const KeamananTab: React.FC<KeamananTabProps> = ({
           Pengaturan &amp; Keamanan
         </h2>
         <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Status data: <strong>{syncStatusLabel}</strong> · Atur tema, PIN, daftar NRP, cadangan data, dan alat bantu.
+          Status data: <strong>{syncStatusLabel}</strong> · Atur ukuran teks, tema, PIN, cadangan data, dan alat bantu.
         </p>
       </div>
 
@@ -328,7 +325,6 @@ export const KeamananTab: React.FC<KeamananTabProps> = ({
         {(
           [
             ['keamanan', 'Keamanan & Tema'],
-            ['personel', 'Daftar NRP'],
             ['backup', 'Cadangan & Riwayat'],
             ['kanban', 'Tugas'],
             ['sketsa', 'Sketsa'],
@@ -357,6 +353,51 @@ export const KeamananTab: React.FC<KeamananTabProps> = ({
       {/* SUBTAB 1: KEAMANAN & TEMA */}
       {subTab === 'keamanan' && (
         <div className="space-y-5">
+          {/* Mode Teks: Normal | Besar */}
+          <section className="surface-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3
+                className="font-display text-2xl font-bold tracking-wide"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                Mode Teks &amp; Kenyamanan Baca
+              </h3>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                Mode Besar memperbesar huruf (17–18px) dan tinggi tombol (48–52px) agar nyaman disentuh satu jempol.
+              </p>
+            </div>
+            <div
+              className="grid grid-cols-2 gap-2 p-1 rounded-xl border shrink-0 sm:w-64"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => onChangeTextScale('normal')}
+                className="min-h-[42px] px-3 rounded-lg text-xs font-semibold transition"
+                style={{
+                  backgroundColor: textScale === 'normal' ? 'var(--accent-gold)' : 'transparent',
+                  color: textScale === 'normal' ? 'var(--accent-on-gold)' : 'var(--text-secondary)',
+                }}
+              >
+                Normal
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeTextScale('besar')}
+                className="min-h-[42px] px-3 rounded-lg text-xs font-semibold transition"
+                style={{
+                  backgroundColor: textScale === 'besar' ? 'var(--accent-gold)' : 'transparent',
+                  color: textScale === 'besar' ? 'var(--accent-on-gold)' : 'var(--text-secondary)',
+                }}
+              >
+                Besar
+              </button>
+            </div>
+          </section>
+
           {/* 7 Color Themes Visual Grid */}
           <section className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2.5">
@@ -654,21 +695,6 @@ export const KeamananTab: React.FC<KeamananTabProps> = ({
             </div>
           </details>
         </div>
-      )}
-
-      {/* SUBTAB: DAFTAR NRP */}
-      {subTab === 'personel' && (
-        <PersonnelDirectoryPage
-          embedded
-          personnel={personnel}
-          loading={loadingPersonnel}
-          isAdmin={user.role === 'admin'}
-          onPasswordResetSuccess={(nrp) =>
-            onUpdateSettings({}, `Mereset kata sandi akun NRP ${nrp}.`)
-          }
-          onStartDm={onStartDm}
-          onToast={onToast}
-        />
       )}
 
       {/* SUBTAB: CADANGAN & RIWAYAT */}
