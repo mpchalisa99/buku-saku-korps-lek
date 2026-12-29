@@ -103,14 +103,9 @@ import { ThemePickerModal } from './components/ThemePicker';
 import { AppMenuSheet } from './components/AppMenuSheet';
 import { ConfirmModal, type ConfirmState } from './components/ConfirmModal';
 import { ToastContainer, type ToastMessage, type ToastType } from './components/ToastContainer';
+import { PhysicalAgendaBookLayout, CORE_TABS } from './components/PhysicalAgendaBookLayout';
 
-const BOTTOM_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
-  { id: 'beranda', label: 'Beranda', icon: Home },
-  { id: 'kalender', label: 'Kalender', icon: Calendar },
-  { id: 'catatan', label: 'Catatan', icon: NotebookPen },
-  { id: 'berita', label: 'Berita', icon: Newspaper },
-  { id: 'chat', label: 'Pesan', icon: MessageSquareLock },
-];
+const BOTTOM_NAV_ITEMS = CORE_TABS;
 
 export default function App() {
   const isOnline = useOnlineStatus();
@@ -150,6 +145,19 @@ export default function App() {
   const [msgRealtimeOk, setMsgRealtimeOk] = useState(false);
 
   const [activeTab, setActiveTab] = useState<NavTab>('beranda');
+  const [pageDirection, setPageDirection] = useState<'next' | 'prev'>('next');
+
+  const handleTabChange = useCallback((nextTab: NavTab, dir?: 'next' | 'prev') => {
+    if (nextTab === activeTab) return;
+    const oldIdx = CORE_TABS.findIndex((t) => t.id === activeTab);
+    const newIdx = CORE_TABS.findIndex((t) => t.id === nextTab);
+    if (oldIdx !== -1 && newIdx !== -1) {
+      setPageDirection(dir || (newIdx > oldIdx ? 'next' : 'prev'));
+    } else {
+      setPageDirection('next');
+    }
+    setActiveTab(nextTab);
+  }, [activeTab]);
   const [pendingAgendaId, setPendingAgendaId] = useState<string | null>(null);
   const [openEditorSignal, setOpenEditorSignal] = useState(0);
   const [requestedChatRoomId, setRequestedChatRoomId] = useState<string | null>(null);
@@ -588,7 +596,7 @@ export default function App() {
           const openTargetRoom = () => {
             setRequestedChatRoomId(incoming.roomId);
             activeChatRoomIdRef.current = incoming.roomId;
-            setActiveTab('chat');
+            handleTabChange('chat');
             markRoomAsRead(incoming.roomId, incoming.timestamp);
           };
 
@@ -714,7 +722,7 @@ export default function App() {
         return next;
       });
       setRequestedChatRoomId(roomId);
-      setActiveTab('chat');
+      handleTabChange('chat');
       showToast('info', `Ruang pesan dibuka untuk ${target.nama}.`);
     },
     [session, showToast]
@@ -1313,10 +1321,10 @@ export default function App() {
       >
         <div className="max-w-7xl mx-auto h-14 px-3 sm:px-6 flex items-center justify-between gap-3">
           <button
-            type="button"
-            onClick={() => setActiveTab('beranda')}
-            className="flex items-center gap-2 shrink-0 whitespace-nowrap"
-          >
+type="button"
+onClick={() => handleTabChange('beranda')}
+className="flex items-center gap-2 shrink-0 whitespace-nowrap"
+>
             <img
               src="/logo-sbp.png"
               alt="Logo Swa Bhuwana Paksa"
@@ -1341,7 +1349,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => handleTabChange(item.id)}
                   className="py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
                   style={{
                     color: active ? 'var(--accent-gold)' : 'var(--text-secondary)',
@@ -1403,94 +1411,102 @@ export default function App() {
           privacyBlur ? 'privacy-blurred' : ''
         }`}
       >
-        {activeTab === 'beranda' && (
-          <BerandaTab
-            user={session}
-            isAdmin={session.role === 'admin'}
-            personnelCount={personnel.length}
-            loadingPersonnel={loadingPersonnel}
-            news={news}
-            latestRssTitle={latestRssItem}
-            agenda={agenda}
-            syncStatusLabel={syncStatusLabel}
-            usingDefaultPin={settings.usingDefaultPin}
-            onNavigate={setActiveTab}
-            onOpenAgenda={handleOpenAgenda}
-            onQuickSaveAgenda={handleQuickSaveAgenda}
-            onOpenDirectory={() => setActiveTab('personel')}
-            onOpenSecuritySettings={() => setActiveTab('keamanan')}
-            quickInputRef={quickInputRef}
-          />
-        )}
+        {['beranda', 'kalender', 'catatan', 'berita', 'chat'].includes(activeTab) ? (
+          <PhysicalAgendaBookLayout
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            pageDirection={pageDirection}
+          >
+            {activeTab === 'beranda' && (
+              <BerandaTab
+                user={session}
+                isAdmin={session.role === 'admin'}
+                personnelCount={personnel.length}
+                loadingPersonnel={loadingPersonnel}
+                news={news}
+                latestRssTitle={latestRssItem}
+                agenda={agenda}
+                syncStatusLabel={syncStatusLabel}
+                usingDefaultPin={settings.usingDefaultPin}
+                onNavigate={(tab) => handleTabChange(tab)}
+                onOpenAgenda={handleOpenAgenda}
+                onQuickSaveAgenda={handleQuickSaveAgenda}
+                onOpenDirectory={() => setActiveTab('personel')}
+                onOpenSecuritySettings={() => setActiveTab('keamanan')}
+                quickInputRef={quickInputRef}
+              />
+            )}
 
-        {activeTab === 'kalender' && (
-          <KalenderTab
-            agenda={agenda}
-            onOpenAgenda={handleOpenAgenda}
-            onAddAgendaForDate={handleAddAgendaForDate}
-          />
-        )}
+            {activeTab === 'kalender' && (
+              <KalenderTab
+                agenda={agenda}
+                onOpenAgenda={handleOpenAgenda}
+                onAddAgendaForDate={handleAddAgendaForDate}
+              />
+            )}
 
-        {activeTab === 'catatan' && (
-          <BukuDinasTab
-            user={session}
-            agenda={agenda}
-            initialSelectedId={pendingAgendaId}
-            openEditorSignal={openEditorSignal}
-            onClearInitialSelection={() => setPendingAgendaId(null)}
-            onSaveEntry={handleSaveAgenda}
-            onDeleteEntry={handleDeleteAgenda}
-            onSendToChat={(text) => {
-              setChatDraft(text);
-              setActiveTab('chat');
-              showToast('info', 'Catatan disiapkan di kolom Pesan.');
-            }}
-            onToast={showToast}
-            onRequestConfirm={requestConfirm}
-          />
-        )}
+            {activeTab === 'catatan' && (
+              <BukuDinasTab
+                user={session}
+                agenda={agenda}
+                initialSelectedId={pendingAgendaId}
+                openEditorSignal={openEditorSignal}
+                onClearInitialSelection={() => setPendingAgendaId(null)}
+                onSaveEntry={handleSaveAgenda}
+                onDeleteEntry={handleDeleteAgenda}
+                onSendToChat={(text) => {
+                  setChatDraft(text);
+                  handleTabChange('chat');
+                  showToast('info', 'Catatan disiapkan di kolom Pesan.');
+                }}
+                onToast={showToast}
+                onRequestConfirm={requestConfirm}
+              />
+            )}
 
-        {activeTab === 'berita' && (
-          <BeritaTab
-            user={session}
-            news={news}
-            loadingNews={loadingNews}
-            readIds={newsReadIds}
-            socialChannels={socialChannels}
-            onPublish={handlePublishNews}
-            onTogglePin={(id) => void handleTogglePinNews(id)}
-            onDelete={(id) => void handleDeleteNews(id)}
-            onToggleRead={handleToggleReadNews}
-            onSaveArticleToNote={handleSaveArticleToNote}
-            onSaveSocialChannels={handleSaveSocialChannels}
-            onToast={showToast}
-            onRequestConfirm={requestConfirm}
-          />
-        )}
+            {activeTab === 'berita' && (
+              <BeritaTab
+                user={session}
+                news={news}
+                loadingNews={loadingNews}
+                readIds={newsReadIds}
+                socialChannels={socialChannels}
+                onPublish={handlePublishNews}
+                onTogglePin={(id) => void handleTogglePinNews(id)}
+                onDelete={(id) => void handleDeleteNews(id)}
+                onToggleRead={handleToggleReadNews}
+                onSaveArticleToNote={handleSaveArticleToNote}
+                onSaveSocialChannels={handleSaveSocialChannels}
+                onToast={showToast}
+                onRequestConfirm={requestConfirm}
+              />
+            )}
 
-        {activeTab === 'chat' && (
-          <ChatAESTab
-            user={session}
-            personnel={personnel}
-            messages={messages}
-            dmRooms={visibleDmRooms}
-            roomKeys={resolvedRoomKeys}
-            settings={settings}
-            syncStatusLabel={syncStatusLabel}
-            draftText={chatDraft}
-            requestedRoomId={requestedChatRoomId}
-            unreadByRoom={unreadByRoom}
-            onActiveRoomChange={handleActiveChatRoomChange}
-            onStartDm={handleStartDm}
-            onClearRequestedRoom={() => setRequestedChatRoomId(null)}
-            onClearDraft={() => setChatDraft('')}
-            onChangeRoomKey={handleChangeRoomKey}
-            onSendMessage={handleSendMessage}
-            onClearRoom={handleClearRoom}
-            onToast={showToast}
-            onRequestConfirm={requestConfirm}
-          />
-        )}
+            {activeTab === 'chat' && (
+              <ChatAESTab
+                user={session}
+                personnel={personnel}
+                messages={messages}
+                dmRooms={visibleDmRooms}
+                roomKeys={resolvedRoomKeys}
+                settings={settings}
+                syncStatusLabel={syncStatusLabel}
+                draftText={chatDraft}
+                requestedRoomId={requestedChatRoomId}
+                unreadByRoom={unreadByRoom}
+                onActiveRoomChange={handleActiveChatRoomChange}
+                onStartDm={handleStartDm}
+                onClearRequestedRoom={() => setRequestedChatRoomId(null)}
+                onClearDraft={() => setChatDraft('')}
+                onChangeRoomKey={handleChangeRoomKey}
+                onSendMessage={handleSendMessage}
+                onClearRoom={handleClearRoom}
+                onToast={showToast}
+                onRequestConfirm={requestConfirm}
+              />
+            )}
+          </PhysicalAgendaBookLayout>
+        ) : null}
 
         {activeTab === 'personel' && (
           <PersonnelDirectoryPage
@@ -1507,7 +1523,7 @@ export default function App() {
             }
             onStartDm={handleStartDm}
             onToast={showToast}
-            onBack={() => setActiveTab('beranda')}
+            onBack={() => handleTabChange('beranda')}
           />
         )}
 
@@ -1560,7 +1576,7 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleTabChange(item.id)}
                 className="relative flex flex-col items-center justify-center min-h-[56px] rounded-xl transition active:scale-95"
                 style={{
                   color: active ? 'var(--accent-gold)' : 'var(--text-muted)',
